@@ -104,7 +104,7 @@ fun HomeScreen() {
         )
         if (showCaps) {
             Text(
-                AudioCaps.report(context),
+                AudioCaps.report(context) + "\n" + BitPerfect.supportReport(context),
                 style = MaterialTheme.typography.bodySmall
             )
         }
