@@ -99,7 +99,7 @@ fun HomeScreen() {
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("PureBit", style = MaterialTheme.typography.headlineMedium)
         Text(
-            tracks.size.toString() + " tracks   ·   AUDIO INFO",
+            tracks.size.toString() + " tracks  +  " + Radio.stations.size + " radio   ·   AUDIO INFO",
             modifier = Modifier.clickable { showCaps = !showCaps }
         )
         if (showCaps) {
@@ -110,7 +110,7 @@ fun HomeScreen() {
         }
 
         LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            items(tracks) { track ->
+            items(Radio.stations + tracks) { track ->
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
