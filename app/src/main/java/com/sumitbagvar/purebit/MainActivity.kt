@@ -65,7 +65,10 @@ fun HomeScreen() {
         ActivityResultContracts.RequestPermission()
     ) { ok -> granted = ok }
 
-    LaunchedEffect(Unit) { launcher.launch(permission) }
+    LaunchedEffect(Unit) {
+        PlayerHolder.connect(context)
+        launcher.launch(permission)
+    }
 
     LaunchedEffect(granted) {
         if (!granted) return@LaunchedEffect
