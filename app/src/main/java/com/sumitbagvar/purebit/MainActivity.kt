@@ -7,11 +7,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -48,6 +52,7 @@ fun HomeScreen() {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(false) }
     var tracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var current by remember { mutableStateOf<Track?>(null) }
 
     val permission = if (Build.VERSION.SDK_INT >= 33) {
         Manifest.permission.READ_MEDIA_AUDIO
@@ -77,20 +82,47 @@ fun HomeScreen() {
                 Text("Permission dein")
             }
         }
-    } else {
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            Text("PureBit", style = MaterialTheme.typography.headlineMedium)
-            Text("${tracks.size} tracks")
-            LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                items(tracks) { track ->
-                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                        Text(track.title, style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            track.artist + "  ·  " + track.qualityLabel,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+        return
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Text("PureBit", style = MaterialTheme.typography.headlineMedium)
+        Text(tracks.size.toString() + " tracks")
+
+        LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            items(tracks) { track ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            PlayerHolder.play(context, track)
+                            current = track
+                        }
+                        .padding(vertical = 10.dp)
+                ) {
+                    Text(track.title, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        track.artist + "  ·  " + track.qualityLabel,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
+            }
+        }
+
+        current?.let { track ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { PlayerHolder.toggle(context) }
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(track.title, style = MaterialTheme.typography.bodyMedium)
+                    Text(track.qualityLabel, style = MaterialTheme.typography.bodySmall)
+                }
+                Text("Play / Pause")
             }
         }
     }
