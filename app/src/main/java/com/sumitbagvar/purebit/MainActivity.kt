@@ -54,6 +54,7 @@ fun HomeScreen() {
     var granted by remember { mutableStateOf(false) }
     var tracks by remember { mutableStateOf<List<Track>>(emptyList()) }
     var current by remember { mutableStateOf<Track?>(null) }
+    var showCaps by remember { mutableStateOf(false) }
 
     val permission = if (Build.VERSION.SDK_INT >= 33) {
         Manifest.permission.READ_MEDIA_AUDIO
@@ -97,7 +98,16 @@ fun HomeScreen() {
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("PureBit", style = MaterialTheme.typography.headlineMedium)
-        Text(tracks.size.toString() + " tracks")
+        Text(
+            tracks.size.toString() + " tracks   ·   AUDIO INFO",
+            modifier = Modifier.clickable { showCaps = !showCaps }
+        )
+        if (showCaps) {
+            Text(
+                AudioCaps.report(context),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
 
         LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
             items(tracks) { track ->
