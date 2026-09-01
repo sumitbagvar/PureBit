@@ -115,6 +115,7 @@ fun HomeScreen() {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
+                            RateMatcher.apply(context, track)
                             PlayerHolder.play(context, track)
                             current = track
                         }
@@ -140,7 +141,7 @@ fun HomeScreen() {
                     Text(track.title, style = MaterialTheme.typography.bodyMedium)
                     Text(track.qualityLabel, style = MaterialTheme.typography.bodySmall)
                 }
-                Text("Play / Pause")
+                Text(RateMatcher.lastStatus + "\n\nPlay / Pause")
             }
         }
     }
