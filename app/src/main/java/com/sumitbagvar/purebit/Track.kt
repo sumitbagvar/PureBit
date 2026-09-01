@@ -10,8 +10,9 @@ data class Track(
     val durationMs: Long,
     val uri: Uri,
     val mimeType: String,
-    val bitrate: Int,
-    val sampleRate: Int
+    val bitrate: Int = 0,
+    val sampleRate: Int = 0,
+    val bitDepth: Int = 0
 ) {
     val format: String
         get() = when {
@@ -19,7 +20,8 @@ data class Track(
             mimeType.contains("wav", true) -> "WAV"
             mimeType.contains("mpeg", true) -> "MP3"
             mimeType.contains("aac", true) || mimeType.contains("mp4", true) -> "AAC"
-            mimeType.contains("ogg", true) || mimeType.contains("opus", true) -> "OPUS"
+            mimeType.contains("opus", true) -> "OPUS"
+            mimeType.contains("ogg", true) -> "VORBIS"
             else -> mimeType.substringAfterLast('/').uppercase()
         }
 
@@ -27,9 +29,18 @@ data class Track(
         get() = format == "FLAC" || format == "WAV"
 
     val qualityLabel: String
-        get() = when {
-            isLossless && sampleRate > 0 -> "$format ${sampleRate / 1000}kHz"
-            bitrate > 0 -> "$format ${bitrate / 1000}k"
-            else -> format
+        get() {
+            val parts = mutableListOf(format)
+            if (isLossless) {
+                if (bitDepth > 0 && sampleRate > 0) {
+                    parts.add("$bitDepth/${sampleRate / 1000}")
+                } else if (sampleRate > 0) {
+                    parts.add("${sampleRate / 1000} kHz")
+                }
+            } else {
+                if (bitrate > 0) parts.add("${bitrate / 1000} kbps")
+                if (sampleRate > 0) parts.add("${sampleRate / 1000} kHz")
+            }
+            return parts.joinToString("  ·  ")
         }
 }

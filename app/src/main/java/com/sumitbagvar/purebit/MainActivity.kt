@@ -32,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,7 +68,13 @@ fun HomeScreen() {
     LaunchedEffect(Unit) { launcher.launch(permission) }
 
     LaunchedEffect(granted) {
-        if (granted) tracks = MusicLibrary.loadTracks(context)
+        if (!granted) return@LaunchedEffect
+        val loaded = withContext(Dispatchers.IO) { MusicLibrary.loadTracks(context) }
+        tracks = loaded
+        loaded.forEachIndexed { index, track ->
+            val full = withContext(Dispatchers.IO) { MusicLibrary.enrich(context, track) }
+            tracks = tracks.toMutableList().also { it[index] = full }
+        }
     }
 
     if (!granted) {
@@ -100,10 +108,8 @@ fun HomeScreen() {
                         .padding(vertical = 10.dp)
                 ) {
                     Text(track.title, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        track.artist + "  ·  " + track.qualityLabel,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Text(track.artist, style = MaterialTheme.typography.bodySmall)
+                    Text(track.qualityLabel, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

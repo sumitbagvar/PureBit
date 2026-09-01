@@ -8,7 +8,6 @@ object MusicLibrary {
 
     fun loadTracks(context: Context): List<Track> {
         val tracks = mutableListOf<Track>()
-
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
 
         val projection = arrayOf(
@@ -35,8 +34,6 @@ object MusicLibrary {
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
-                val uri = ContentUris.withAppendedId(collection, id)
-
                 tracks.add(
                     Track(
                         id = id,
@@ -44,14 +41,21 @@ object MusicLibrary {
                         artist = cursor.getString(artistCol) ?: "Unknown",
                         album = cursor.getString(albumCol) ?: "",
                         durationMs = cursor.getLong(durCol),
-                        uri = uri,
-                        mimeType = cursor.getString(mimeCol) ?: "",
-                        bitrate = 0,
-                        sampleRate = 0
+                        uri = ContentUris.withAppendedId(collection, id),
+                        mimeType = cursor.getString(mimeCol) ?: ""
                     )
                 )
             }
         }
         return tracks
+    }
+
+    fun enrich(context: Context, track: Track): Track {
+        val info = AudioProbe.probe(context, track.uri)
+        return track.copy(
+            bitrate = info.bitrate,
+            sampleRate = info.sampleRate,
+            bitDepth = info.bitDepth
+        )
     }
 }
