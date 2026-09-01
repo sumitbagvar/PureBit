@@ -1,10 +1,9 @@
 package com.sumitbagvar.purebit
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
-import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.AudioMixerAttributes
 import android.os.Build
 
 object RateMatcher {
@@ -41,19 +40,16 @@ object RateMatcher {
                 .maxByOrNull { it.format.encoding }
 
             if (best == null) {
-                lastStatus = "$wanted Hz support nahi"
+                lastStatus = wanted.toString() + " Hz support nahi"
                 false
             } else {
-                am.setPreferredMixerAttributes(
-                    AudioFormat.Builder()
-                        .setEncoding(best.format.encoding)
-                        .setSampleRate(best.format.sampleRate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                        .build(),
-                    usb,
-                    best
-                )
-                lastStatus = "${wanted / 1000} kHz matched"
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+
+                am.setPreferredMixerAttributes(attrs, usb, best)
+                lastStatus = (wanted / 1000).toString() + " kHz matched"
                 true
             }
         } catch (e: Exception) {
