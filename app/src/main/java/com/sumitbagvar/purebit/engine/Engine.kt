@@ -12,7 +12,8 @@ import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.sumitbagvar.purebit.dsp.Curve
 import com.sumitbagvar.purebit.dsp.RenderSpec
-import com.sumitbagvar.purebit.dsp.Taste
+import com.sumitbagvar.purebit.dsp.Style
+import com.sumitbagvar.purebit.dsp.Tune
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import kotlin.math.min
 
 data class EngineState(
     val master: Boolean = true,
@@ -39,7 +39,7 @@ sealed interface Listening {
     data object Tuned : Listening
     data object Original : Listening
     data object Muffled : Listening
-    data class Compare(val a: Taste, val b: Taste, val playA: Boolean) : Listening
+    data class Compare(val a: Tune, val b: Tune, val playA: Boolean) : Listening
 }
 
 /** Single source of truth for sound settings; both renderers follow [spec]. Main thread only. */
@@ -146,13 +146,12 @@ object Engine {
         prefs.edit().putString("p:" + s.output.key, s.profile.toJson().toString()).apply()
     }
 
-    fun curve(p: Profile, taste: Taste = p.taste, volume: Float = _state.value.volume): FloatArray =
-        Curve.build(p.gear, p.style, p.strength, taste, p.eq.toFloatArray(), p.quietBass, volume)
+    fun curve(p: Profile, style: Style = p.style, tune: Tune = p.tune, volume: Float = _state.value.volume): FloatArray =
+        Curve.build(p.gear, style, tune, p.quietBass, volume)
 
-    private fun preamp(p: Profile, gains: FloatArray): Float {
-        val peak = Curve.peak(gains)
-        return if (p.louder) -peak * 0.45f else -peak
-    }
+    private fun preamp(p: Profile, gains: FloatArray) = Curve.preampDb(gains, p.louder)
+
+    private fun space(p: Profile) = if (p.space) p.spaceAmount.coerceAtLeast(0.05f) else 0f
 
     private fun render() {
         val s = _state.value
@@ -164,26 +163,26 @@ object Engine {
         _spec.value = when (val l = s.listening) {
             Listening.Tuned -> {
                 val g = curve(p)
-                RenderSpec(g, preamp(p, g), p.busMode, p.balance, true)
+                RenderSpec(g, preamp(p, g), p.busMode, p.balance, true, space(p), p.phoneSpace)
             }
             // Same loudness as the tuned sound, otherwise the louder one always seems better.
             Listening.Original -> {
                 val g = curve(p)
-                RenderSpec(FloatArray(Curve.BANDS), min(0f, preamp(p, g) + Curve.loudnessDb(g)), false, p.balance, true)
+                RenderSpec(FloatArray(Curve.BANDS), minOf(0f, preamp(p, g) + Curve.loudnessDb(g)), false, p.balance, true)
             }
             Listening.Muffled -> RenderSpec(
                 FloatArray(Curve.BANDS) { if (Curve.GRID[it] < 500f) 0f else -36f }, 0f, false, 0f, true
             )
             is Listening.Compare -> {
-                val ga = curve(p, l.a)
-                val gb = curve(p, l.b)
+                val ga = curve(p, Style.MINE, l.a)
+                val gb = curve(p, Style.MINE, l.b)
                 val pa = preamp(p, ga)
                 val pb = preamp(p, gb)
                 val la = pa + Curve.loudnessDb(ga)
                 val lb = pb + Curve.loudnessDb(gb)
-                val level = min(la, lb)
-                if (l.playA) RenderSpec(ga, pa + level - la, p.busMode, p.balance, true)
-                else RenderSpec(gb, pb + level - lb, p.busMode, p.balance, true)
+                val level = minOf(la, lb)
+                if (l.playA) RenderSpec(ga, pa + level - la, p.busMode, p.balance, true, space(p), p.phoneSpace)
+                else RenderSpec(gb, pb + level - lb, p.busMode, p.balance, true, space(p), p.phoneSpace)
             }
         }
     }

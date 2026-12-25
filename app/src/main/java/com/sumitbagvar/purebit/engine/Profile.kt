@@ -3,15 +3,28 @@ package com.sumitbagvar.purebit.engine
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import com.sumitbagvar.purebit.data.tr
 import com.sumitbagvar.purebit.dsp.Gear
 import com.sumitbagvar.purebit.dsp.Style
 import com.sumitbagvar.purebit.dsp.Taste
+import com.sumitbagvar.purebit.dsp.Tune
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class Kind(val label: String) { USB("USB"), BLUETOOTH("ब्लूटूथ"), WIRED("तार वाला"), SPEAKER("स्पीकर") }
+enum class Kind(private val hi: String, private val en: String) {
+    USB("USB", "USB"), BLUETOOTH("ब्लूटूथ", "Bluetooth"), WIRED("तार वाला", "Wired"), SPEAKER("स्पीकर", "Speaker");
 
+    val label get() = tr(hi, en)
+}
+
+/** [name] is also the key settings are saved under, so it never changes with the language. */
 data class Output(val kind: Kind, val name: String, val id: Int) {
+    val label
+        get() = when (kind) {
+            Kind.SPEAKER -> tr("फ़ोन का स्पीकर", "Phone speaker")
+            Kind.WIRED -> tr("तार वाला ईयरफ़ोन", "Wired earphones")
+            else -> name
+        }
     val key get() = kind.name + "|" + name
 }
 
@@ -23,44 +36,71 @@ data class Profile(
     val gear: Gear = Gear.OTHER,
     val gearChosen: Boolean = false,
     val style: Style = Style.FUN,
-    val strength: Float = 1f,
-    val taste: Taste = Taste(),
-    val eq: List<Float> = List(10) { 0f },
+    val tunes: Map<Style, Tune> = emptyMap(),
     val busMode: Boolean = false,
     val quietBass: Boolean = true,
     val louder: Boolean = false,
     val balance: Float = 0f,
+    val space: Boolean = false,
+    val spaceAmount: Float = 0.6f,
+    val phoneSpace: Boolean = false,
     val reach: Reach = Reach.AUTO,
     /** null until the listener has run the "does it work" check on this output. */
     val verified: Boolean? = null
 ) {
+    /** Settings of the tuning in use; every tuning keeps its own. */
+    val tune get() = tunes[style] ?: Tune()
+
+    fun tuned(change: (Tune) -> Tune) = copy(tunes = tunes + (style to change(tune)))
+
     fun toJson(): JSONObject = JSONObject()
         .put("on", on).put("gear", gear.name).put("gearChosen", gearChosen).put("style", style.name)
-        .put("strength", strength.toDouble())
-        .put("bass", taste.bass.toDouble()).put("warmth", taste.warmth.toDouble())
-        .put("vocal", taste.vocal.toDouble()).put("sparkle", taste.sparkle.toDouble())
-        .put("eq", JSONArray(eq.map { it.toDouble() }))
+        .put("tunes", JSONObject().also { all -> tunes.forEach { (s, t) -> all.put(s.name, write(t)) } })
         .put("bus", busMode).put("quiet", quietBass).put("louder", louder)
+        .put("space", space).put("spaceAmount", spaceAmount.toDouble()).put("phoneSpace", phoneSpace)
         .put("balance", balance.toDouble()).put("reach", reach.name)
         .also { if (verified != null) it.put("verified", verified) }
 
     companion object {
-        fun fromJson(o: JSONObject): Profile {
-            val d = Profile()
+        private fun write(t: Tune) = JSONObject()
+            .put("strength", t.strength.toDouble())
+            .put("bass", t.taste.bass.toDouble()).put("warmth", t.taste.warmth.toDouble())
+            .put("vocal", t.taste.vocal.toDouble()).put("sparkle", t.taste.sparkle.toDouble())
+            .put("eq", JSONArray(t.eq.map { it.toDouble() }))
+            .also { if (t.base != null) it.put("base", t.base.name) }
+
+        private fun read(o: JSONObject): Tune {
             fun f(k: String, v: Float) = o.optDouble(k, v.toDouble()).toFloat()
             val e = o.optJSONArray("eq")
+            return Tune(
+                f("strength", 1f),
+                Taste(f("bass", 0f), f("warmth", 0f), f("vocal", 0f), f("sparkle", 0f)),
+                List(10) { e?.optDouble(it, 0.0)?.toFloat() ?: 0f },
+                Style.values().firstOrNull { it.name == o.optString("base") }
+            )
+        }
+
+        fun fromJson(o: JSONObject): Profile {
+            val d = Profile()
+            val all = o.optJSONObject("tunes")
+            // Version 1.0 had one shared set of sliders. They become "Mine", as they were heard
+            // over the untuned sound, and the ready-made tunings start fresh.
+            val tunes = if (all == null) mapOf(Style.MINE to read(o).copy(strength = 1f))
+            else Style.values().filter { all.has(it.name) }.associateWith { read(all.getJSONObject(it.name)) }
             return Profile(
                 on = o.optBoolean("on", d.on),
                 gear = Gear.values().firstOrNull { it.name == o.optString("gear") } ?: d.gear,
                 gearChosen = o.optBoolean("gearChosen"),
-                style = Style.values().firstOrNull { it.name == o.optString("style") } ?: d.style,
-                strength = f("strength", 1f),
-                taste = Taste(f("bass", 0f), f("warmth", 0f), f("vocal", 0f), f("sparkle", 0f)),
-                eq = List(10) { e?.optDouble(it, 0.0)?.toFloat() ?: 0f },
+                style = if (o.optString("style") == "FLAT") Style.MINE
+                else Style.values().firstOrNull { it.name == o.optString("style") } ?: d.style,
+                tunes = tunes,
                 busMode = o.optBoolean("bus"),
                 quietBass = o.optBoolean("quiet", true),
                 louder = o.optBoolean("louder"),
-                balance = f("balance", 0f),
+                balance = o.optDouble("balance", 0.0).toFloat(),
+                space = o.optBoolean("space"),
+                spaceAmount = o.optDouble("spaceAmount", 0.6).toFloat(),
+                phoneSpace = o.optBoolean("phoneSpace"),
                 reach = Reach.values().firstOrNull { it.name == o.optString("reach") } ?: d.reach,
                 verified = if (o.has("verified")) o.getBoolean("verified") else null
             )
@@ -102,6 +142,6 @@ object Outputs {
         Kind.SPEAKER -> "फ़ोन का स्पीकर"
         Kind.WIRED -> "तार वाला ईयरफ़ोन"
         else -> d.productName?.toString()?.removePrefix("USB-Audio - ")?.trim()
-            .takeUnless { it.isNullOrEmpty() } ?: kind.label
+            .takeUnless { it.isNullOrEmpty() } ?: kind.name
     }
 }

@@ -14,6 +14,7 @@ import com.google.common.util.concurrent.MoreExecutors
 import com.sumitbagvar.purebit.data.Library
 import com.sumitbagvar.purebit.data.Radio
 import com.sumitbagvar.purebit.data.Track
+import com.sumitbagvar.purebit.data.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -127,9 +128,9 @@ object PlayerHub {
 
     private fun explain(e: PlaybackException) = when (e.errorCode) {
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "इंटरनेट नहीं मिल रहा। जुड़ने पर फिर से चलाएँ।"
-        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "यह फ़ाइल फ़ोन में नहीं मिली।"
-        else -> "यह नहीं चल पाया। दूसरा गाना चलाकर देखें।"
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> tr("इंटरनेट नहीं मिल रहा। जुड़ने पर फिर से चलाएँ।", "No internet. Play again once you are connected.")
+        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> tr("यह फ़ाइल फ़ोन में नहीं मिली।", "This file is no longer on the phone.")
+        else -> tr("यह नहीं चल पाया। दूसरा गाना चलाकर देखें।", "This could not be played. Try another song.")
     }
 
     private var watched: Radio.Station? = null

@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.sumitbagvar.purebit.data.Library
 import com.sumitbagvar.purebit.data.Quality
 import com.sumitbagvar.purebit.data.khz
+import com.sumitbagvar.purebit.data.tr
 import com.sumitbagvar.purebit.dsp.Gear
 import com.sumitbagvar.purebit.engine.Engine
 import com.sumitbagvar.purebit.engine.EngineService
@@ -65,19 +66,19 @@ fun ReachScreen(back: () -> Unit) {
     val testing = s.listening is Listening.Muffled
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        TopBar("ईयरफ़ोन और असर", back)
+        TopBar(tr("ईयरफ़ोन और असर", "Earphones and reach"), back)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Panel {
-                Text("क्या आवाज़ सच में बदल रही है?", style = Type.Title)
+                Text(tr("क्या आवाज़ सच में बदल रही है?", "Is the sound really changing?"), style = Type.Title)
                 Text(
-                    "Amazon Music या YouTube में गाना चलाएँ, फिर यहाँ आकर नीचे दबाएँ। 4 सेकंड तक आवाज़ ऐसी होनी चाहिए जैसे दीवार के पीछे से आ रही हो।",
+                    tr("Amazon Music या YouTube में गाना चलाएँ, फिर यहाँ आकर नीचे दबाएँ। 4 सेकंड तक आवाज़ ऐसी होनी चाहिए जैसे दीवार के पीछे से आ रही हो।", "Play a song in Amazon Music or YouTube, come back here and press the button. For 4 seconds it should sound as if it is behind a wall."),
                     color = Tone.Mist
                 )
                 Spacer(Modifier.height(14.dp))
-                BigButton(if (testing) "अभी सुनिए…" else "असर जाँचें", Modifier.fillMaxWidth(), Icons.EarHearing) {
+                BigButton(if (testing) tr("अभी सुनिए…", "Listen now…") else tr("असर जाँचें", "Check the effect"), Modifier.fillMaxWidth(), Icons.EarHearing) {
                     if (!s.master) Engine.setMaster(true)
                     asked = true
                     Engine.muffleBriefly()
@@ -85,11 +86,11 @@ fun ReachScreen(back: () -> Unit) {
                 if (asked && !testing) {
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        BigButton("हाँ, बदली", Modifier.weight(1f), quiet = true) {
+                        BigButton(tr("हाँ, बदली", "Yes, it changed"), Modifier.weight(1f), quiet = true) {
                             Engine.edit { it.copy(verified = true) }
                             asked = false
                         }
-                        BigButton("नहीं बदली", Modifier.weight(1f), quiet = true) {
+                        BigButton(tr("नहीं बदली", "No change"), Modifier.weight(1f), quiet = true) {
                             Engine.edit {
                                 val next = if (it.reach == Reach.PER_APP) Reach.WHOLE_PHONE else Reach.PER_APP
                                 it.copy(verified = false, reach = next)
@@ -99,9 +100,9 @@ fun ReachScreen(back: () -> Unit) {
                     }
                 }
                 when (p.verified) {
-                    true -> Text("इस ईयरफ़ोन पर असर पक्का है।", Modifier.padding(top = 12.dp), color = Tone.Teal)
+                    true -> Text(tr("इस ईयरफ़ोन पर असर पक्का है।", "Confirmed working on these earphones."), Modifier.padding(top = 12.dp), color = Tone.Teal)
                     false -> Text(
-                        "तरीका बदल दिया है। गाना बंद करके फिर चलाएँ और दोबारा जाँचें। तब भी न हो, तो नीचे कंप्यूटर वाला तरीका अपनाएँ।",
+                        tr("तरीका बदल दिया है। गाना बंद करके फिर चलाएँ और दोबारा जाँचें। तब भी न हो, तो नीचे कंप्यूटर वाला तरीका अपनाएँ।", "Switched to another way. Stop the song, play it again and check once more. If it still fails, use the computer way below."),
                         Modifier.padding(top = 12.dp), color = Tone.Coral
                     )
                     null -> {}
@@ -109,8 +110,8 @@ fun ReachScreen(back: () -> Unit) {
             }
 
             if (s.output.kind != Kind.SPEAKER) Panel {
-                Text("ईयरफ़ोन", style = Type.Title)
-                Text(s.output.name, color = Tone.Mist)
+                Text(tr("ईयरफ़ोन", "Earphones"), style = Type.Title)
+                Text(s.output.label, color = Tone.Mist)
                 Spacer(Modifier.height(10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (g in Gear.values()) Chip(g.label, p.gear == g && p.gearChosen, Modifier.fillMaxWidth()) {
@@ -120,35 +121,35 @@ fun ReachScreen(back: () -> Unit) {
             }
 
             Panel {
-                Text("असर कहाँ लगे", style = Type.Title)
+                Text(tr("असर कहाँ लगे", "Where it applies"), style = Type.Title)
                 Text(
                     when {
-                        !reach.running -> "इंजन अभी बंद है।"
-                        reach.failed -> "फ़ोन ने पूरे फ़ोन वाला तरीका नहीं माना।"
-                        0 in reach.sessions -> "अभी पूरे फ़ोन पर लगा है।"
-                        reach.sessions.isNotEmpty() -> "अभी ${reach.sessions.size} ऐप पर लगा है।"
-                        else -> "गाना चलते ही लग जाएगा।"
+                        !reach.running -> tr("इंजन अभी बंद है।", "The engine is off.")
+                        reach.failed -> tr("फ़ोन ने पूरे फ़ोन वाला तरीका नहीं माना।", "The phone refused the whole-phone way.")
+                        0 in reach.sessions -> tr("अभी पूरे फ़ोन पर लगा है।", "Active on the whole phone now.")
+                        reach.sessions.isNotEmpty() -> tr("अभी ${reach.sessions.size} ऐप पर लगा है।", "Active on ${reach.sessions.size} app(s) now.")
+                        else -> tr("गाना चलते ही लग जाएगा।", "It will apply as soon as a song plays.")
                     }, color = Tone.Mist
                 )
                 Spacer(Modifier.height(10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((r, t) in listOf(Reach.AUTO to "अपने आप", Reach.WHOLE_PHONE to "पूरा फ़ोन", Reach.PER_APP to "हर ऐप अलग")) {
+                    for ((r, t) in listOf(Reach.AUTO to tr("अपने आप", "Automatic"), Reach.WHOLE_PHONE to tr("पूरा फ़ोन", "Whole phone"), Reach.PER_APP to tr("हर ऐप अलग", "Each app separately"))) {
                         Chip(t, p.reach == r, Modifier.fillMaxWidth()) { Engine.edit { it.copy(reach = r, verified = null) } }
                     }
                 }
             }
 
             Panel {
-                Text("बैकग्राउंड में चलता रहे", style = Type.Title)
+                Text(tr("बैकग्राउंड में चलता रहे", "Keep running in the background"), style = Type.Title)
                 val power = context.getSystemService(PowerManager::class.java)
                 val free = power.isIgnoringBatteryOptimizations(context.packageName)
                 Text(
-                    if (free) "बैटरी की रोक हटी हुई है। iQOO में ऑटो-स्टार्ट भी चालू रखें।"
-                    else "फ़ोन बैटरी बचाने के लिए इंजन बंद कर सकता है। यह रोक हटा दें।",
+                    if (free) tr("बैटरी की रोक हटी हुई है। iQOO में ऑटो-स्टार्ट भी चालू रखें।", "The battery limit is off. On iQOO, keep auto-start on too.")
+                    else tr("फ़ोन बैटरी बचाने के लिए इंजन बंद कर सकता है। यह रोक हटा दें।", "The phone may stop the engine to save battery. Remove that limit."),
                     color = Tone.Mist
                 )
                 Spacer(Modifier.height(12.dp))
-                BigButton(if (free) "ऐप की सेटिंग खोलें" else "बैटरी की रोक हटाएँ", Modifier.fillMaxWidth(), quiet = true) {
+                BigButton(if (free) tr("ऐप की सेटिंग खोलें", "Open app settings") else tr("बैटरी की रोक हटाएँ", "Remove battery limit"), Modifier.fillMaxWidth(), quiet = true) {
                     val detail = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
                     val i = if (free) detail else Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
                     runCatching { context.startActivity(i) }.onFailure { runCatching { context.startActivity(detail) } }
@@ -157,17 +158,17 @@ fun ReachScreen(back: () -> Unit) {
 
             Panel {
                 val granted = context.checkSelfPermission(Manifest.permission.DUMP) == PackageManager.PERMISSION_GRANTED
-                Text("कंप्यूटर वाला तरीका", style = Type.Title)
+                Text(tr("कंप्यूटर वाला तरीका", "Using a computer"), style = Type.Title)
                 Text(
-                    if (granted) "अनुमति मिल चुकी है। इंजन हर चलते गाने को खुद पकड़ लेगा।"
-                    else "ऊपर के दोनों तरीके न चलें, तभी यह करें। फ़ोन को USB debugging के साथ कंप्यूटर से जोड़कर एक बार यह कमांड चलानी है। इससे ऐप देख पाता है कि कौन-सा ऐप आवाज़ चला रहा है।",
+                    if (granted) tr("अनुमति मिल चुकी है। इंजन हर चलते गाने को खुद पकड़ लेगा।", "Permission granted. The engine will catch every playing song by itself.")
+                    else tr("ऊपर के दोनों तरीके न चलें, तभी यह करें। फ़ोन को USB debugging के साथ कंप्यूटर से जोड़कर एक बार यह कमांड चलानी है। इससे ऐप देख पाता है कि कौन-सा ऐप आवाज़ चला रहा है।", "Only if both ways above fail. Connect the phone to a computer with USB debugging and run this command once. It lets PureBit see which app is playing sound."),
                     color = Tone.Mist
                 )
                 if (!granted) {
                     Spacer(Modifier.height(10.dp))
                     Text(GRANT, style = Type.Digits, color = Tone.Brass)
                     Spacer(Modifier.height(10.dp))
-                    BigButton("कमांड कॉपी करें", Modifier.fillMaxWidth(), quiet = true) {
+                    BigButton(tr("कमांड कॉपी करें", "Copy command"), Modifier.fillMaxWidth(), quiet = true) {
                         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                             .setPrimaryClip(ClipData.newPlainText("adb", GRANT))
                     }
@@ -188,35 +189,35 @@ fun PathScreen(back: () -> Unit) {
     LaunchedEffect(Unit) { Engine.refreshOutput() }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        TopBar("आवाज़ का रास्ता", back)
+        TopBar(tr("आवाज़ का रास्ता", "Signal path"), back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
             if (track == null || path.sourceHz == 0) {
-                Text("PureBit में कोई गाना चलाएँ, तब पूरा रास्ता दिखेगा। दूसरे ऐप की फ़ाइल की जानकारी Android नहीं देता।", color = Tone.Mist)
+                Text(tr("PureBit में कोई गाना चलाएँ, तब पूरा रास्ता दिखेगा। दूसरे ऐप की फ़ाइल की जानकारी Android नहीं देता।", "Play a song in PureBit to see the whole path. Android does not share file details of other apps."), color = Tone.Mist)
                 Spacer(Modifier.height(20.dp))
             } else {
                 val bits = q?.bits?.takeIf { it > 0 }?.let { "$it-bit · " }.orEmpty()
-                Stop(track.format + " फ़ाइल", bits + khz(path.sourceHz) + " kHz", track.title, true)
+                Stop(track.format + tr(" फ़ाइल", " file"), bits + khz(path.sourceHz) + " kHz", track.title, true)
                 Stop(
-                    "PureBit", if (spec.active) "64-bit में ट्यूनिंग, 32-bit में आगे" else "कोई बदलाव नहीं, 32-bit में आगे",
-                    if (spec.active) "ट्यूनिंग चालू: ${s.profile.style.label}" else "साउंड इंजन बंद है", true
+                    "PureBit", if (spec.active) tr("64-bit में ट्यूनिंग, 32-bit में आगे", "Tuned in 64-bit, passed on in 32-bit") else tr("कोई बदलाव नहीं, 32-bit में आगे", "No change, passed on in 32-bit"),
+                    if (spec.active) tr("ट्यूनिंग चालू: ${s.profile.style.label}", "Tuning on: ${s.profile.style.label}") + (if (spec.space > 0) " · 3D" else "") else tr("साउंड इंजन बंद है", "Sound engine is off"), true
                 )
                 Stop(
                     "Android",
                     when (path.match) {
-                        Match.MATCHED -> khz(path.outputHz) + " kHz, फ़ाइल जितना ही"
-                        else -> if (path.outputHz > 0) "आम तौर पर " + khz(path.outputHz) + " kHz" else "rate पता नहीं"
+                        Match.MATCHED -> khz(path.outputHz) + tr(" kHz, फ़ाइल जितना ही", " kHz, same as the file")
+                        else -> if (path.outputHz > 0) tr("आम तौर पर ", "Usually ") + khz(path.outputHz) + " kHz" else tr("rate पता नहीं", "rate unknown")
                     },
                     when (path.match) {
-                        Match.MATCHED -> "फ़ोन ने फ़ाइल वाला rate मान लिया है।"
-                        Match.NO_USB -> "फ़ाइल वाला rate सिर्फ़ USB ईयरफ़ोन पर सेट होता है।"
-                        Match.OLD_ANDROID -> "इसके लिए Android 14 या नया चाहिए।"
-                        Match.UNSUPPORTED -> "यह ईयरफ़ोन इस rate का विकल्प नहीं देता, इसलिए Android rate बदलता है।"
-                        Match.REFUSED -> "फ़ोन ने फ़ाइल वाला rate नहीं माना, इसलिए Android rate बदलता है।"
+                        Match.MATCHED -> tr("फ़ोन ने फ़ाइल वाला rate मान लिया है।", "The phone accepted the file's own rate.")
+                        Match.NO_USB -> tr("फ़ाइल वाला rate सिर्फ़ USB ईयरफ़ोन पर सेट होता है।", "Matching the file's rate only works with USB earphones.")
+                        Match.OLD_ANDROID -> tr("इसके लिए Android 14 या नया चाहिए।", "This needs Android 14 or newer.")
+                        Match.UNSUPPORTED -> tr("यह ईयरफ़ोन इस rate का विकल्प नहीं देता, इसलिए Android rate बदलता है।", "These earphones do not offer this rate, so Android converts it.")
+                        Match.REFUSED -> tr("फ़ोन ने फ़ाइल वाला rate नहीं माना, इसलिए Android rate बदलता है।", "The phone refused the file's rate, so Android converts it.")
                         Match.UNKNOWN -> ""
                     }, path.match == Match.MATCHED
                 )
             }
-            Stop(s.output.name, s.output.kind.label, "वॉल्यूम ${(s.volume * 100).toInt()}%", true, last = true)
+            Stop(s.output.label, s.output.kind.label, tr("वॉल्यूम ${(s.volume * 100).toInt()}%", "Volume ${(s.volume * 100).toInt()}%"), true, last = true)
         }
     }
 }

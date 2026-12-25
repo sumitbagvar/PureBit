@@ -39,6 +39,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.sumitbagvar.purebit.data.Lang
+import com.sumitbagvar.purebit.data.Library
+import com.sumitbagvar.purebit.data.tr
 import com.sumitbagvar.purebit.dsp.Gear
 import com.sumitbagvar.purebit.dsp.Style
 import com.sumitbagvar.purebit.dsp.Taste
@@ -47,6 +50,7 @@ import com.sumitbagvar.purebit.engine.Engine
 import com.sumitbagvar.purebit.engine.EngineService
 import com.sumitbagvar.purebit.engine.Kind
 import com.sumitbagvar.purebit.engine.Listening
+import com.sumitbagvar.purebit.engine.SystemEffect
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -65,8 +69,8 @@ fun SoundScreen(go: (Page) -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(if (s.active) "आवाज़ सँवर रही है" else "साउंड इंजन बंद है", style = Type.Hero)
-                Text(s.output.name + " · " + s.output.kind.label, color = Tone.Mist)
+                Text(if (s.active) tr("आवाज़ सँवर रही है", "Your sound is tuned") else tr("साउंड इंजन बंद है", "Sound engine is off"), style = Type.Hero)
+                Text(s.output.label + " · " + s.output.kind.label, color = Tone.Mist)
             }
             Toggle(s.active, { Engine.setMaster(it) })
         }
@@ -89,43 +93,71 @@ fun SoundScreen(go: (Page) -> Unit) {
             HoldToCompare(s.active)
         }
 
-        if (s.active && p.verified == null) Notice("पहली बार? देख लें कि आवाज़ सच में बदल रही है।", "जाँचें", calm = true) { go(Page.Reach) }
-        if (s.active && (p.verified == false || reach.failed)) Notice("इस ईयरफ़ोन पर असर नहीं पहुँच रहा।", "ठीक करें") { go(Page.Reach) }
-        if (remember { waveletInstalled(context) }) Notice("Wavelet भी फ़ोन में है। उसे बंद रखें, वरना असर दोहरा होगा।")
+        if (s.active && p.verified == null) Notice(tr("पहली बार? देख लें कि आवाज़ सच में बदल रही है।", "First time? Check that the sound really changes."), tr("जाँचें", "Check"), calm = true) { go(Page.Reach) }
+        if (s.active && (p.verified == false || reach.failed)) Notice(tr("इस ईयरफ़ोन पर असर नहीं पहुँच रहा।", "The effect is not reaching these earphones."), tr("ठीक करें", "Fix")) { go(Page.Reach) }
+        if (remember { waveletInstalled(context) }) Notice(tr("Wavelet भी फ़ोन में है। उसे बंद रखें, वरना असर दोहरा होगा।", "Wavelet is also installed. Keep it off, or the effect will be doubled."))
 
         Panel {
-            Text("अपनी पसंद", style = Type.Title)
+            Text(tr("अपनी पसंद", "Your taste"), style = Type.Title)
             Spacer(Modifier.height(10.dp))
-            fun taste(f: (Taste) -> Taste) = Engine.edit { it.copy(taste = f(it.taste)) }
-            LevelSlider("बेस", p.taste.bass, -6f, 6f, 0.5f, signed(p.taste.bass)) { v -> taste { it.copy(bass = v) } }
-            LevelSlider("गर्माहट", p.taste.warmth, -6f, 6f, 0.5f, signed(p.taste.warmth)) { v -> taste { it.copy(warmth = v) } }
-            LevelSlider("गायक की आवाज़", p.taste.vocal, -6f, 6f, 0.5f, signed(p.taste.vocal)) { v -> taste { it.copy(vocal = v) } }
-            LevelSlider("चमक", p.taste.sparkle, -6f, 6f, 0.5f, signed(p.taste.sparkle)) { v -> taste { it.copy(sparkle = v) } }
-            if (p.style != Style.FLAT) LevelSlider(
-                "ट्यूनिंग का असर", p.strength, 0f, 1.5f, 0.05f, "${(p.strength * 100).roundToInt()}%"
-            ) { v -> Engine.edit { it.copy(strength = v) } }
+            Text(
+                if (p.style == Style.MINE && p.tune.taste == Taste() && p.tune.base == null) tr("यहाँ अभी कुछ नहीं है। कान से चुनकर ट्यून करें, या स्लाइडर हिलाएँ।", "Nothing here yet. Tune by ear, or move the sliders.")
+                else tr("ये सिर्फ़ \"${p.style.label}\" पर लगते हैं। हर ट्यूनिंग की अपनी सेटिंग है।", "These apply only to \"${p.style.label}\". Every tuning keeps its own."),
+                style = Type.Small, color = Tone.Mist
+            )
+            Spacer(Modifier.height(8.dp))
+            fun taste(f: (Taste) -> Taste) = Engine.edit { it.tuned { t -> t.copy(taste = f(t.taste)) } }
+            LevelSlider(tr("बेस", "Bass"), p.tune.taste.bass, -6f, 6f, 0.5f, signed(p.tune.taste.bass)) { v -> taste { it.copy(bass = v) } }
+            LevelSlider(tr("गर्माहट", "Warmth"), p.tune.taste.warmth, -6f, 6f, 0.5f, signed(p.tune.taste.warmth)) { v -> taste { it.copy(warmth = v) } }
+            LevelSlider(tr("गायक की आवाज़", "Vocals"), p.tune.taste.vocal, -6f, 6f, 0.5f, signed(p.tune.taste.vocal)) { v -> taste { it.copy(vocal = v) } }
+            LevelSlider(tr("चमक", "Sparkle"), p.tune.taste.sparkle, -6f, 6f, 0.5f, signed(p.tune.taste.sparkle)) { v -> taste { it.copy(sparkle = v) } }
+            if (p.style != Style.MINE || p.tune.base != null) LevelSlider(
+                tr("ट्यूनिंग का असर", "Tuning strength"), p.tune.strength, 0f, 1.5f, 0.05f, "${(p.tune.strength * 100).roundToInt()}%"
+            ) { v -> Engine.edit { it.tuned { t -> t.copy(strength = v) } } }
             Spacer(Modifier.height(6.dp))
-            BigButton("कान से चुनकर ट्यून करें", Modifier.fillMaxWidth(), Icons.EarHearing) { go(Page.EarTest) }
+            BigButton(tr("कान से चुनकर ट्यून करें", "Tune by ear"), Modifier.fillMaxWidth(), Icons.EarHearing) { go(Page.EarTest) }
         }
 
         Panel {
-            SwitchRow("बस मोड", "शोर में दबने वाले धीमे हिस्से भी सुनाई देंगे", p.busMode) { v -> Engine.edit { it.copy(busMode = v) } }
-            SwitchRow("धीमी आवाज़ पर भी भरा बेस", "वॉल्यूम कम होते ही बेस खुद बढ़ेगा", p.quietBass) { v -> Engine.edit { it.copy(quietBass = v) } }
-            SwitchRow("थोड़ी तेज़ आवाज़", "बहुत तेज़ हिस्से हल्के दब सकते हैं", p.louder) { v -> Engine.edit { it.copy(louder = v) } }
+            SwitchRow(tr("3D आवाज़", "3D sound"), tr("साज़ सामने और चारों तरफ़, गायक बीच में। PureBit के गानों और रेडियो पर।", "Instruments in front and around you, singer in the middle. For songs and radio in PureBit."), p.space) { v -> Engine.edit { it.copy(space = v) } }
+            if (p.space) LevelSlider(tr("फैलाव", "Spread"), p.spaceAmount, 0.1f, 1f, 0.05f, "${(p.spaceAmount * 100).roundToInt()}%") { v ->
+                Engine.edit { it.copy(spaceAmount = v) }
+            }
+            if (SystemEffect.phoneHas3d) SwitchRow(tr("दूसरे ऐप में फ़ोन का 3D", "Phone's own 3D in other apps"), tr("यह फ़ोन कंपनी का असर है, PureBit वाला नहीं", "This effect is the phone maker's, not PureBit's"), p.phoneSpace) { v ->
+                Engine.edit { it.copy(phoneSpace = v) }
+            }
         }
 
         Panel {
-            LinkRow(Icons.Equalizer, "बारीक EQ", if (p.eq.any { it != 0f }) "आपके बदलाव लगे हैं" else "10 बैंड, उँगली से खींचें") { go(Page.Eq) }
-            LinkRow(Icons.Headphones, "ईयरफ़ोन और असर", if (s.output.kind == Kind.SPEAKER) "फ़ोन का स्पीकर" else p.gear.label.takeIf { p.gearChosen } ?: "अभी चुना नहीं") { go(Page.Reach) }
-            LinkRow(Icons.SineWave, "आवाज़ का रास्ता", "फ़ाइल से कान तक क्या हो रहा है") { go(Page.Path) }
+            SwitchRow(tr("बस मोड", "Bus mode"), tr("शोर में दबने वाले धीमे हिस्से भी सुनाई देंगे", "Quiet parts stay audible over road noise"), p.busMode) { v -> Engine.edit { it.copy(busMode = v) } }
+            SwitchRow(tr("धीमी आवाज़ पर भी भरा बेस", "Full bass at low volume"), tr("वॉल्यूम कम होते ही बेस खुद बढ़ेगा", "Bass rises by itself as you turn down"), p.quietBass) { v -> Engine.edit { it.copy(quietBass = v) } }
+            SwitchRow(tr("थोड़ी तेज़ आवाज़", "A little louder"), tr("बहुत तेज़ हिस्से हल्के दब सकते हैं", "The loudest parts may be held back slightly"), p.louder) { v -> Engine.edit { it.copy(louder = v) } }
+        }
+
+        Panel {
+            LinkRow(Icons.Equalizer, tr("बारीक EQ", "Fine EQ"), if (p.tune.eq.any { it != 0f }) tr("आपके बदलाव लगे हैं", "Your changes are on") else tr("10 बैंड, उँगली से खींचें", "10 bands, drag with a finger")) { go(Page.Eq) }
+            LinkRow(Icons.Headphones, tr("ईयरफ़ोन और असर", "Earphones and reach"), if (s.output.kind == Kind.SPEAKER) tr("फ़ोन का स्पीकर", "Phone speaker") else p.gear.label.takeIf { p.gearChosen } ?: tr("अभी चुना नहीं", "Not chosen yet")) { go(Page.Reach) }
+            LinkRow(Icons.SineWave, tr("आवाज़ का रास्ता", "Signal path"), tr("फ़ाइल से कान तक क्या हो रहा है", "What happens from file to ear")) { go(Page.Path) }
+        }
+
+        Panel {
+            Text("भाषा / Language", style = Type.Title)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((en, name) in listOf(false to "हिंदी", true to "English")) Chip(name, Lang.english == en, Modifier.weight(1f)) {
+                    Lang.use(en)
+                    Library.refresh()
+                    EngineService.sync(context)
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun GearPicker() = Panel {
-    Text("कौन-सा ईयरफ़ोन लगा है?", style = Type.Title)
-    Text("ट्यूनिंग इसी के हिसाब से बनेगी।", color = Tone.Mist)
+    Text(tr("कौन-सा ईयरफ़ोन लगा है?", "Which earphones are these?"), style = Type.Title)
+    Text(tr("ट्यूनिंग इसी के हिसाब से बनेगी।", "The tuning is built around them."), color = Tone.Mist)
     Spacer(Modifier.height(12.dp))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (g in Gear.values()) BigButton(g.label, Modifier.fillMaxWidth(), quiet = true) {
@@ -143,7 +175,7 @@ private fun HoldToCompare(enabled: Boolean) {
             .background(if (held) Tone.Teal else Tone.Lifted)
             .semantics {
                 role = Role.Button
-                onClick("असली और सँवरी आवाज़ बदलें") {
+                onClick(tr("असली और सँवरी आवाज़ बदलें", "Switch between original and tuned")) {
                     held = !held
                     Engine.listen(if (held) Listening.Original else Listening.Tuned)
                     true
@@ -161,7 +193,7 @@ private fun HoldToCompare(enabled: Boolean) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            if (held) "यह असली आवाज़ है" else "दबाकर रखें: असली आवाज़ सुनें",
+            if (held) tr("यह असली आवाज़ है", "This is the original") else tr("दबाकर रखें: असली आवाज़ सुनें", "Hold to hear the original"),
             style = Type.Item, color = if (held) Tone.Ink else if (enabled) Tone.Cream else Tone.Mist
         )
     }
@@ -175,24 +207,24 @@ fun EqScreen(back: () -> Unit) {
     val s by Engine.state.collectAsState()
     val p = s.profile
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        TopBar("बारीक EQ", back) {
-            if (p.eq.any { it != 0f }) Chip("सब शून्य", false) { Engine.edit { it.copy(eq = List(10) { 0f }) } }
+        TopBar(tr("बारीक EQ", "Fine EQ"), back) {
+            if (p.tune.eq.any { it != 0f }) Chip(tr("सब शून्य", "Reset all"), false) { Engine.edit { it.tuned { t -> t.copy(eq = List(10) { 0f }) } } }
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Panel {
                 CurveView(
-                    remember(p, s.volume) { Engine.curve(p) }, Modifier.fillMaxWidth().height(320.dp), s.active, p.eq
-                ) { i, v -> Engine.edit { it.copy(eq = it.eq.toMutableList().apply { this[i] = v }) } }
+                    remember(p, s.volume) { Engine.curve(p) }, Modifier.fillMaxWidth().height(320.dp), s.active, p.tune.eq
+                ) { i, v -> Engine.edit { it.tuned { t -> t.copy(eq = t.eq.toMutableList().apply { this[i] = v }) } } }
             }
             Text(
-                "बिंदी को ऊपर-नीचे खींचें। सुनहरी लाइन पूरी आवाज़ का असर दिखाती है, इसमें आपकी ट्यूनिंग भी जुड़ी है।",
+                tr("बिंदी को ऊपर-नीचे खींचें। सुनहरी लाइन पूरी आवाज़ का असर दिखाती है, इसमें आपकी ट्यूनिंग भी जुड़ी है।", "Drag the dots up or down. The golden line shows the complete result, including your tuning."),
                 color = Tone.Mist
             )
             HoldToCompare(s.active)
             Panel {
                 LevelSlider(
-                    "बायाँ / दायाँ", s.profile.balance, -0.5f, 0.5f, 0.05f,
-                    if (p.balance == 0f) "बराबर" else if (p.balance < 0) "बायाँ ज़्यादा" else "दायाँ ज़्यादा"
+                    tr("बायाँ / दायाँ", "Left / right"), s.profile.balance, -0.5f, 0.5f, 0.05f,
+                    if (p.balance == 0f) tr("बराबर", "Even") else if (p.balance < 0) tr("बायाँ ज़्यादा", "More left") else tr("दायाँ ज़्यादा", "More right")
                 ) { v -> Engine.edit { it.copy(balance = v) } }
             }
         }
@@ -202,8 +234,12 @@ fun EqScreen(back: () -> Unit) {
 @Composable
 fun EarTestScreen(back: () -> Unit) {
     val context = LocalContext.current
-    val start = remember { Engine.state.value.profile.taste }
-    var tuner by remember { mutableStateOf(EarTuner(start)) }
+    val first = remember { Engine.state.value.profile }
+    // Grows from whatever is playing now and is saved as "Mine"; the tuning it began from stays as it was.
+    val seed = remember {
+        if (first.style == Style.MINE) first.tune else first.tune.copy(base = first.style)
+    }
+    var tuner by remember { mutableStateOf(EarTuner(seed.taste)) }
     var round by remember { mutableIntStateOf(0) }
     var playA by remember { mutableStateOf(true) }
     var music by remember { mutableStateOf(true) }
@@ -211,8 +247,8 @@ fun EarTestScreen(back: () -> Unit) {
     val finished = round >= EarTuner.ROUNDS
 
     LaunchedEffect(round, playA, tuner) {
-        if (finished) Engine.edit { it.copy(taste = tuner.taste) }
-        Engine.listen(if (finished) Listening.Tuned else Listening.Compare(tuner.a, tuner.b, playA))
+        if (finished) Engine.edit { it.copy(style = Style.MINE).tuned { seed.copy(taste = tuner.taste) } }
+        Engine.listen(if (finished) Listening.Tuned else Listening.Compare(seed.copy(taste = tuner.a), seed.copy(taste = tuner.b), playA))
     }
     LaunchedEffect(Unit) {
         while (true) {
@@ -223,33 +259,34 @@ fun EarTestScreen(back: () -> Unit) {
     DisposableEffect(Unit) { onDispose { Engine.listen(Listening.Tuned) } }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        TopBar("कान से ट्यूनिंग", back)
+        TopBar(tr("कान से ट्यूनिंग", "Tune by ear"), back)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (finished) {
-                Text("हो गया, यह आपकी आवाज़ है", style = Type.Hero)
-                Text("${s.output.name} जुड़ते ही यही ट्यूनिंग अपने आप लगेगी।", color = Tone.Mist)
+                Text(tr("हो गया, यह आपकी आवाज़ है", "Done, this is your sound"), style = Type.Hero)
+                Text(tr("${s.output.label} पर यह \"मेरी\" नाम से सेव हो गई है।", "Saved as \"Mine\" for ${s.output.label}."), color = Tone.Mist)
                 Panel {
                     CurveView(Engine.curve(s.profile), Modifier.fillMaxWidth().height(190.dp))
                 }
                 HoldToCompare(s.active)
-                BigButton("ठीक है", Modifier.fillMaxWidth(), Icons.Check, onClick = back)
-                BigButton("फिर से करें", Modifier.fillMaxWidth(), quiet = true) {
+                BigButton(tr("ठीक है", "Done"), Modifier.fillMaxWidth(), Icons.Check, onClick = back)
+                BigButton(tr("फिर से करें", "Do it again"), Modifier.fillMaxWidth(), quiet = true) {
                     tuner = EarTuner(Taste())
                     round = 0
                     playA = true
                 }
-                if (s.profile.taste != start) BigButton("पहले जैसा कर दें", Modifier.fillMaxWidth(), quiet = true) {
-                    Engine.edit { it.copy(taste = start) }
+                BigButton(tr("पहले जैसा कर दें", "Put it back as before"), Modifier.fillMaxWidth(), quiet = true) {
+                    Engine.edit { it.copy(style = first.style, tunes = first.tunes) }
+                    back()
                 }
                 return@Column
             }
-            Text("कौन-सी ज़्यादा अच्छी लगी?", style = Type.Hero)
-            Text("किसी भी ऐप में अपना जाना-पहचाना गाना चलाएँ। दोनों बराबर तेज़ हैं, बस आवाज़ का मिज़ाज अलग है।", color = Tone.Mist)
-            if (!s.active) Notice("साउंड इंजन बंद है।", "चालू करें") { Engine.setMaster(true) }
-            else if (!music) Notice("अभी कोई गाना नहीं चल रहा। पहले गाना चलाएँ।")
+            Text(tr("कौन-सी ज़्यादा अच्छी लगी?", "Which one sounds better?"), style = Type.Hero)
+            Text(tr("किसी भी ऐप में अपना जाना-पहचाना गाना चलाएँ। दोनों बराबर तेज़ हैं, बस आवाज़ का मिज़ाज अलग है।", "Play a song you know well in any app. Both are equally loud, only the character differs."), color = Tone.Mist)
+            if (!s.active) Notice(tr("साउंड इंजन बंद है।", "The sound engine is off."), tr("चालू करें", "Turn on")) { Engine.setMaster(true) }
+            else if (!music) Notice(tr("अभी कोई गाना नहीं चल रहा। पहले गाना चलाएँ।", "Nothing is playing. Start a song first."))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (side in listOf(true, false)) Box(
                     Modifier.weight(1f).height(150.dp).clip(RoundedCornerShape(24.dp))
@@ -264,7 +301,7 @@ fun EarTestScreen(back: () -> Unit) {
                     val ink = if (playA == side) Tone.Ink else Tone.Cream
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (side) "A" else "B", style = Type.Hero.copy(fontSize = Type.Hero.fontSize * 1.6f, lineHeight = Type.Hero.lineHeight * 1.5f), color = ink)
-                        Text(if (playA == side) "अभी यही सुन रहे हैं" else "सुनने के लिए दबाएँ", style = Type.Small, color = ink)
+                        Text(if (playA == side) tr("अभी यही सुन रहे हैं", "Playing this one") else tr("सुनने के लिए दबाएँ", "Tap to listen"), style = Type.Small, color = ink)
                     }
                 }
             }
@@ -274,10 +311,10 @@ fun EarTestScreen(back: () -> Unit) {
                 round = tuner.round
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BigButton("A अच्छी", Modifier.weight(1f)) { choose(EarTuner.Pick.A) }
-                BigButton("B अच्छी", Modifier.weight(1f)) { choose(EarTuner.Pick.B) }
+                BigButton(tr("A अच्छी", "A is better"), Modifier.weight(1f)) { choose(EarTuner.Pick.A) }
+                BigButton(tr("B अच्छी", "B is better"), Modifier.weight(1f)) { choose(EarTuner.Pick.B) }
             }
-            BigButton("फ़र्क़ नहीं लगा", Modifier.fillMaxWidth(), quiet = true) { choose(EarTuner.Pick.SAME) }
+            BigButton(tr("फ़र्क़ नहीं लगा", "No difference"), Modifier.fillMaxWidth(), quiet = true) { choose(EarTuner.Pick.SAME) }
             Text("${round + 1} / ${EarTuner.ROUNDS}", Modifier.fillMaxWidth(), color = Tone.Mist, textAlign = TextAlign.Center)
         }
     }

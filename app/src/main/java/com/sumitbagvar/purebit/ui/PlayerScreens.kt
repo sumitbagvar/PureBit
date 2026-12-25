@@ -68,6 +68,7 @@ import com.sumitbagvar.purebit.data.Quality
 import com.sumitbagvar.purebit.data.Radio
 import com.sumitbagvar.purebit.data.clock
 import com.sumitbagvar.purebit.data.khz
+import com.sumitbagvar.purebit.data.tr
 import com.sumitbagvar.purebit.engine.Engine
 import com.sumitbagvar.purebit.player.PlayerHub
 import com.sumitbagvar.purebit.player.RateMatcher
@@ -81,8 +82,8 @@ fun RadioScreen() {
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp, 14.dp, 16.dp, 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("रेडियो", style = Type.Hero)
-        Text("Radio Paradise, बिना विज्ञापन और FLAC में। एक घंटे में करीब 400 MB तक डेटा लग सकता है, इसलिए Wi-Fi अच्छा रहेगा।", color = Tone.Mist)
+        Text(tr("रेडियो", "Radio"), style = Type.Hero)
+        Text(tr("Radio Paradise, बिना विज्ञापन और FLAC में। एक घंटे में करीब 400 MB तक डेटा लग सकता है, इसलिए Wi-Fi अच्छा रहेगा।", "Radio Paradise, ad-free and in FLAC. It can use up to about 400 MB an hour, so Wi-Fi is best."), color = Tone.Mist)
         for (s in Radio.stations) {
             val on = player.track?.id == s.id
             Row(
@@ -103,7 +104,7 @@ fun RadioScreen() {
                 else Icon(if (on && player.playing) Icons.Pause else Icons.Play, null, Modifier.size(30.dp), tint = Tone.Brass)
             }
         }
-        if (player.track?.radio != null) player.error?.let { Notice(it, "फिर से") { PlayerHub.toggle() } }
+        if (player.track?.radio != null) player.error?.let { Notice(it, tr("फिर से", "Retry")) { PlayerHub.toggle() } }
     }
 }
 
@@ -115,7 +116,7 @@ fun MiniPlayer(open: () -> Unit) {
     val now = air.takeIf { t.radio != null }
     Row(
         Modifier.padding(horizontal = 10.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Tone.Lifted)
-            .clickable(onClickLabel = "प्लेयर खोलें", onClick = open).padding(8.dp),
+            .clickable(onClickLabel = tr("प्लेयर खोलें", "Open player"), onClick = open).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Art(now?.cover ?: t.art, 46.dp, 12.dp)
@@ -126,8 +127,8 @@ fun MiniPlayer(open: () -> Unit) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
-        RoundIcon(if (s.playing || s.buffering) Icons.Pause else Icons.Play, if (s.playing) "रोकें" else "चलाएँ", glyph = 30.dp, tint = Tone.Brass) { PlayerHub.toggle() }
-        if (t.radio == null) RoundIcon(Icons.SkipNext, "अगला गाना", glyph = 28.dp) { PlayerHub.next() }
+        RoundIcon(if (s.playing || s.buffering) Icons.Pause else Icons.Play, if (s.playing) tr("रोकें", "Pause") else tr("चलाएँ", "Play"), glyph = 30.dp, tint = Tone.Brass) { PlayerHub.toggle() }
+        if (t.radio == null) RoundIcon(Icons.SkipNext, tr("अगला गाना", "Next song"), glyph = 28.dp) { PlayerHub.next() }
     }
 }
 
@@ -192,9 +193,9 @@ fun PlayerScreen(back: () -> Unit, go: (Page) -> Unit) {
             .statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundIcon(Icons.ChevronDown, "प्लेयर बंद करें", glyph = 32.dp, onClick = back)
-            Text(t.album, Modifier.weight(1f), color = Tone.Cream.copy(alpha = 0.8f), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            RoundIcon(Icons.Sleep, "सोने का टाइमर", tint = if (sleepAt > 0) glow else Tone.Cream) { sleep = true }
+            RoundIcon(Icons.ChevronDown, tr("प्लेयर बंद करें", "Close player"), glyph = 32.dp, onClick = back)
+            Text(t.radio?.mood ?: t.album, Modifier.weight(1f), color = Tone.Cream.copy(alpha = 0.8f), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            RoundIcon(Icons.Sleep, tr("सोने का टाइमर", "Sleep timer"), tint = if (sleepAt > 0) glow else Tone.Cream) { sleep = true }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (words) LyricsView(
@@ -211,14 +212,14 @@ fun PlayerScreen(back: () -> Unit, go: (Page) -> Unit) {
             }
             if (t.radio == null) {
                 val fav = playlists.firstOrNull { it.id == Playlists.FAVOURITES }?.tracks.orEmpty().contains(t.id)
-                RoundIcon(if (fav) Icons.Heart else Icons.HeartOutline, if (fav) "पसंदीदा से हटाएँ" else "पसंदीदा में डालें", glyph = 28.dp, tint = if (fav) glow else Tone.Cream) {
+                RoundIcon(if (fav) Icons.Heart else Icons.HeartOutline, if (fav) tr("पसंदीदा से हटाएँ", "Remove from favourites") else tr("पसंदीदा में डालें", "Add to favourites"), glyph = 28.dp, tint = if (fav) glow else Tone.Cream) {
                     Playlists.toggleFavourite(t.id)
                 }
             }
         }
         s.error?.let {
             Spacer(Modifier.height(8.dp))
-            Notice(it, "फिर से") { PlayerHub.toggle() }
+            Notice(it, tr("फिर से", "Retry")) { PlayerHub.toggle() }
         }
         if (t.radio == null) {
             Seek(preview ?: position, PlayerHub.duration, glow, {
@@ -232,53 +233,53 @@ fun PlayerScreen(back: () -> Unit, go: (Page) -> Unit) {
         } else Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             if (t.radio == null) {
-                RoundIcon(Icons.Shuffle, if (s.shuffle) "मिलाकर चलाना बंद करें" else "मिलाकर चलाएँ", tint = if (s.shuffle) glow else Tone.Mist) { PlayerHub.toggleShuffle() }
-                RoundIcon(Icons.SkipPrevious, "पिछला गाना", size = 60.dp, glyph = 40.dp) { PlayerHub.previous() }
+                RoundIcon(Icons.Shuffle, if (s.shuffle) tr("मिलाकर चलाना बंद करें", "Turn shuffle off") else tr("मिलाकर चलाएँ", "Shuffle"), tint = if (s.shuffle) glow else Tone.Mist) { PlayerHub.toggleShuffle() }
+                RoundIcon(Icons.SkipPrevious, tr("पिछला गाना", "Previous song"), size = 60.dp, glyph = 40.dp) { PlayerHub.previous() }
             } else Spacer(Modifier.size(1.dp))
             Box(
                 Modifier.size(76.dp).clip(CircleShape).background(glow)
-                    .clickable(role = Role.Button, onClickLabel = if (s.playing) "रोकें" else "चलाएँ") { PlayerHub.toggle() },
+                    .clickable(role = Role.Button, onClickLabel = if (s.playing) tr("रोकें", "Pause") else tr("चलाएँ", "Play")) { PlayerHub.toggle() },
                 contentAlignment = Alignment.Center
             ) {
                 if (s.buffering) CircularProgressIndicator(Modifier.size(34.dp), color = Tone.Ink, strokeWidth = 3.dp)
-                else Icon(if (s.playing) Icons.Pause else Icons.Play, if (s.playing) "रोकें" else "चलाएँ", Modifier.size(42.dp), tint = Tone.Ink)
+                else Icon(if (s.playing) Icons.Pause else Icons.Play, if (s.playing) tr("रोकें", "Pause") else tr("चलाएँ", "Play"), Modifier.size(42.dp), tint = Tone.Ink)
             }
             if (t.radio == null) {
-                RoundIcon(Icons.SkipNext, "अगला गाना", size = 60.dp, glyph = 40.dp) { PlayerHub.next() }
+                RoundIcon(Icons.SkipNext, tr("अगला गाना", "Next song"), size = 60.dp, glyph = 40.dp) { PlayerHub.next() }
                 RoundIcon(
                     if (s.repeat == Player.REPEAT_MODE_ONE) Icons.RepeatOnce else Icons.Repeat,
                     when (s.repeat) {
-                        Player.REPEAT_MODE_OFF -> "दोहराना बंद है"
-                        Player.REPEAT_MODE_ALL -> "पूरी सूची दोहरा रहे हैं"
-                        else -> "यही गाना दोहरा रहे हैं"
+                        Player.REPEAT_MODE_OFF -> tr("दोहराना बंद है", "Repeat is off")
+                        Player.REPEAT_MODE_ALL -> tr("पूरी सूची दोहरा रहे हैं", "Repeating the list")
+                        else -> tr("यही गाना दोहरा रहे हैं", "Repeating this song")
                     }, tint = if (s.repeat == Player.REPEAT_MODE_OFF) Tone.Mist else glow
                 ) { PlayerHub.cycleRepeat() }
             } else Spacer(Modifier.size(1.dp))
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            RoundIcon(Icons.TuneVariant, "आवाज़ की सेटिंग", tint = if (engine.active) glow else Tone.Mist) { go(Page.Sound) }
+            RoundIcon(Icons.TuneVariant, tr("आवाज़ की सेटिंग", "Sound settings"), tint = if (engine.active) glow else Tone.Mist) { go(Page.Sound) }
             val line = q?.label(t.format) ?: (t.format + if (path.sourceHz > 0) " · " + khz(path.sourceHz) + " kHz" else "")
             Text(
                 line, Modifier.clip(RoundedCornerShape(16.dp)).border(1.dp, Tone.Cream.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
-                    .clickable(onClickLabel = "आवाज़ का रास्ता देखें") { go(Page.Path) }.padding(horizontal = 14.dp, vertical = 9.dp),
+                    .clickable(onClickLabel = tr("आवाज़ का रास्ता देखें", "See the signal path")) { go(Page.Path) }.padding(horizontal = 14.dp, vertical = 9.dp),
                 style = Type.Digits, maxLines = 1
             )
             Row {
-                RoundIcon(Icons.Text, "गाने के बोल", tint = if (words) glow else Tone.Cream) { words = !words }
-                if (t.radio == null) RoundIcon(Icons.PlaylistMusic, "आगे के गाने") { queue = true }
+                RoundIcon(Icons.Text, tr("गाने के बोल", "Lyrics"), tint = if (words) glow else Tone.Cream) { words = !words }
+                if (t.radio == null) RoundIcon(Icons.PlaylistMusic, tr("आगे के गाने", "Up next")) { queue = true }
             }
         }
     }
 
     if (sleep) ModalBottomSheet({ sleep = false }, containerColor = Tone.Raised) {
         Column(Modifier.navigationBarsPadding().padding(20.dp, 0.dp, 20.dp, 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("कितनी देर बाद बंद हो?", style = Type.Title)
-            if (sleepAt > 0) Text("${((sleepAt - System.currentTimeMillis()) / 60000 + 1).coerceAtLeast(1)} मिनट बाकी", color = Tone.Mist)
-            for (m in listOf(15, 30, 45, 60)) BigButton("$m मिनट", Modifier.fillMaxWidth(), quiet = true) {
+            Text(tr("कितनी देर बाद बंद हो?", "Stop after how long?"), style = Type.Title)
+            if (sleepAt > 0) Text(tr("${((sleepAt - System.currentTimeMillis()) / 60000 + 1).coerceAtLeast(1)} मिनट बाकी", "${((sleepAt - System.currentTimeMillis()) / 60000 + 1).coerceAtLeast(1)} minutes left"), color = Tone.Mist)
+            for (m in listOf(15, 30, 45, 60)) BigButton(tr("$m मिनट", "$m minutes"), Modifier.fillMaxWidth(), quiet = true) {
                 PlayerHub.sleepIn(m)
                 sleep = false
             }
-            if (sleepAt > 0) BigButton("टाइमर हटाएँ", Modifier.fillMaxWidth()) {
+            if (sleepAt > 0) BigButton(tr("टाइमर हटाएँ", "Remove timer"), Modifier.fillMaxWidth()) {
                 PlayerHub.sleepIn(0)
                 sleep = false
             }
@@ -286,7 +287,7 @@ fun PlayerScreen(back: () -> Unit, go: (Page) -> Unit) {
     }
     if (queue) ModalBottomSheet({ queue = false }, containerColor = Tone.Raised) {
         val list = rememberLazyListState((s.index - 1).coerceAtLeast(0))
-        Text("आगे के गाने", Modifier.padding(horizontal = 20.dp), style = Type.Title)
+        Text(tr("आगे के गाने", "Up next"), Modifier.padding(horizontal = 20.dp), style = Type.Title)
         LazyColumn(state = list, contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp)) {
             itemsIndexed(s.queue) { i, x ->
                 Row(
@@ -297,7 +298,7 @@ fun PlayerScreen(back: () -> Unit, go: (Page) -> Unit) {
                         Text(x.title, style = Type.Item, color = if (i == s.index) Tone.Brass else Tone.Cream, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(x.artist, style = Type.Small, color = Tone.Mist, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (i != s.index) RoundIcon(Icons.Close, "सूची से हटाएँ", glyph = 20.dp, tint = Tone.Mist) { PlayerHub.removeAt(i) }
+                    if (i != s.index) RoundIcon(Icons.Close, tr("सूची से हटाएँ", "Remove from list"), glyph = 20.dp, tint = Tone.Mist) { PlayerHub.removeAt(i) }
                 }
             }
         }
@@ -324,8 +325,8 @@ private fun LyricsView(title: String, artist: String, album: String, ms: Long, p
     }
     when (val f = found) {
         Found.Looking -> CircularProgressIndicator(color = tint)
-        Found.None -> Text("इस गाने के बोल नहीं मिले।", color = Tone.Mist, textAlign = TextAlign.Center)
-        Found.Offline -> Text("बोल लाने के लिए इंटरनेट चाहिए।", color = Tone.Mist, textAlign = TextAlign.Center)
+        Found.None -> Text(tr("इस गाने के बोल नहीं मिले।", "No lyrics found for this song."), color = Tone.Mist, textAlign = TextAlign.Center)
+        Found.Offline -> Text(tr("बोल लाने के लिए इंटरनेट चाहिए।", "Lyrics need the internet."), color = Tone.Mist, textAlign = TextAlign.Center)
         is Found.Got -> {
             val synced = f.lyrics.synced && position != null
             val at = if (synced) f.lyrics.lines.indexOfLast { it.at <= position!! + 200 } else -1

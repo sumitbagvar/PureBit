@@ -59,13 +59,21 @@ import com.sumitbagvar.purebit.data.Library
 import com.sumitbagvar.purebit.data.Playlists
 import com.sumitbagvar.purebit.data.Quality
 import com.sumitbagvar.purebit.data.Track
+import com.sumitbagvar.purebit.data.tr
 import com.sumitbagvar.purebit.player.PlayerHub
 
-private enum class Shelf(val label: String) {
-    SONGS("गाने"), ALBUMS("एल्बम"), ARTISTS("कलाकार"), FOLDERS("फ़ोल्डर"), PLAYLISTS("प्लेलिस्ट")
+private enum class Shelf(private val hi: String, private val en: String) {
+    SONGS("गाने", "Songs"), ALBUMS("एल्बम", "Albums"), ARTISTS("कलाकार", "Artists"),
+    FOLDERS("फ़ोल्डर", "Folders"), PLAYLISTS("प्लेलिस्ट", "Playlists");
+
+    val label get() = tr(hi, en)
 }
 
-private enum class Order(val label: String) { NAME("नाम से"), NEW("नए पहले"), LONG("लंबे पहले") }
+private enum class Order(private val hi: String, private val en: String) {
+    NAME("नाम से", "By name"), NEW("नए पहले", "Newest"), LONG("लंबे पहले", "Longest");
+
+    val label get() = tr(hi, en)
+}
 
 @Composable
 fun Art(model: Any?, size: Dp, corner: Dp = 10.dp, modifier: Modifier = Modifier) = Box(
@@ -93,9 +101,9 @@ fun LibraryScreen(allowed: Boolean, ask: () -> Unit, go: (Page) -> Unit) {
     var naming by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Text("आपके गाने", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 10.dp), style = Type.Hero)
+        Text(tr("आपके गाने", "Your songs"), Modifier.padding(start = 16.dp, top = 14.dp, bottom = 10.dp), style = Type.Hero)
         if (!allowed) {
-            Empty(Icons.MusicNote, "गाने दिखाने की अनुमति चाहिए", "PureBit सिर्फ़ फ़ोन के गाने पढ़ेगा, कहीं भेजेगा नहीं।", "अनुमति दें", ask)
+            Empty(Icons.MusicNote, tr("गाने दिखाने की अनुमति चाहिए", "Permission needed to show your songs"), tr("PureBit सिर्फ़ फ़ोन के गाने पढ़ेगा, कहीं भेजेगा नहीं।", "PureBit only reads the songs on this phone and sends them nowhere."), tr("अनुमति दें", "Allow"), ask)
             return@Column
         }
         val tracks = all ?: return@Column
@@ -117,13 +125,13 @@ fun LibraryScreen(allowed: Boolean, ask: () -> Unit, go: (Page) -> Unit) {
             }
         }
         if (tracks.isEmpty() && shelf != Shelf.PLAYLISTS) {
-            Empty(Icons.MusicNote, "फ़ोन में अभी कोई गाना नहीं है", "गाने डाउनलोड या कॉपी करते ही यहाँ दिखने लगेंगे। तब तक रेडियो सुनिए।")
+            Empty(Icons.MusicNote, tr("फ़ोन में अभी कोई गाना नहीं है", "No songs on this phone yet"), tr("गाने डाउनलोड या कॉपी करते ही यहाँ दिखने लगेंगे। तब तक रेडियो सुनिए।", "Songs show up here as soon as you download or copy them. Until then, try the radio."))
             return@Column
         }
         when (shelf) {
             Shelf.SONGS -> SongList(found, { menu = it }, header = {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${found.size} गाने", Modifier.weight(1f), color = Tone.Mist)
+                    Text(tr("${found.size} गाने", "${found.size} songs"), Modifier.weight(1f), color = Tone.Mist)
                     Row(
                         Modifier.clip(RoundedCornerShape(14.dp)).clickable {
                             order = Order.values()[(order.ordinal + 1) % Order.values().size]
@@ -132,7 +140,7 @@ fun LibraryScreen(allowed: Boolean, ask: () -> Unit, go: (Page) -> Unit) {
                         Icon(Icons.Sort, null, Modifier.size(20.dp), tint = Tone.Teal)
                         Text(order.label, Modifier.padding(start = 6.dp), style = Type.Item)
                     }
-                    RoundIcon(Icons.Shuffle, "सब मिलाकर चलाएँ", tint = Tone.Brass) {
+                    RoundIcon(Icons.Shuffle, tr("सब मिलाकर चलाएँ", "Shuffle all"), tint = Tone.Brass) {
                         if (found.isNotEmpty()) PlayerHub.play(found, found.indices.random(), shuffle = true)
                     }
                 }
@@ -158,11 +166,11 @@ fun LibraryScreen(allowed: Boolean, ask: () -> Unit, go: (Page) -> Unit) {
             Shelf.FOLDERS -> Groups(remember(found) { found.groupBy { it.folder }.toList().sortedBy { it.first.lowercase() } }, Icons.FolderOutline, { it.substringAfterLast('/') }, go)
             Shelf.PLAYLISTS -> LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                 item {
-                    Entry(Icons.Plus, "नई प्लेलिस्ट", null) { naming = true }
+                    Entry(Icons.Plus, tr("नई प्लेलिस्ट", "New playlist"), null) { naming = true }
                 }
                 items(playlists, key = { it.id }) { p ->
-                    Entry(if (p.id == Playlists.FAVOURITES) Icons.Heart else Icons.PlaylistMusic, p.name, "${p.tracks.size} गाने") {
-                        go(Page.Group(p.name, emptyList(), p.id))
+                    Entry(if (p.id == Playlists.FAVOURITES) Icons.Heart else Icons.PlaylistMusic, name(p), tr("${p.tracks.size} गाने", "${p.tracks.size} songs")) {
+                        go(Page.Group(name(p), emptyList(), p.id))
                     }
                 }
             }
@@ -182,14 +190,14 @@ private fun SearchBox(value: String, onChange: (String) -> Unit) {
     ) {
         Icon(Icons.Magnify, null, Modifier.size(22.dp), tint = Tone.Mist)
         Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-            if (value.isEmpty()) Text("गाना, कलाकार या एल्बम खोजें", color = Tone.Mist, maxLines = 1)
+            if (value.isEmpty()) Text(tr("गाना, कलाकार या एल्बम खोजें", "Search songs, artists, albums"), color = Tone.Mist, maxLines = 1)
             BasicTextField(
                 value, onChange, Modifier.fillMaxWidth(), singleLine = true, textStyle = Type.Body.copy(color = Tone.Cream),
                 cursorBrush = SolidColor(Tone.Brass), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions { focus.clearFocus() }
             )
         }
-        if (value.isNotEmpty()) RoundIcon(Icons.Close, "खोज मिटाएँ", size = 44.dp, glyph = 20.dp) { onChange("") }
+        if (value.isNotEmpty()) RoundIcon(Icons.Close, tr("खोज मिटाएँ", "Clear search"), size = 44.dp, glyph = 20.dp) { onChange("") }
     }
 }
 
@@ -197,7 +205,7 @@ private fun SearchBox(value: String, onChange: (String) -> Unit) {
 private fun Groups(groups: List<Pair<String, List<Track>>>, icon: ImageVector, name: (String) -> String, go: (Page) -> Unit) =
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
         items(groups, key = { it.first }) { (k, list) ->
-            Entry(icon, name(k).ifEmpty { "फ़ोन" }, "${list.size} गाने") { go(Page.Group(name(k), list.map { it.id })) }
+            Entry(icon, name(k).ifEmpty { tr("फ़ोन", "Phone") }, tr("${list.size} गाने", "${list.size} songs")) { go(Page.Group(name(k), list.map { it.id })) }
         }
     }
 
@@ -214,6 +222,9 @@ private fun Entry(icon: ImageVector, title: String, hint: String?, onClick: () -
         if (hint != null) Text(hint, style = Type.Small, color = Tone.Mist)
     }
 }
+
+private fun name(p: com.sumitbagvar.purebit.data.Playlist) =
+    if (p.id == Playlists.FAVOURITES) tr("पसंदीदा", "Favourites") else p.name
 
 @Composable
 fun SongList(tracks: List<Track>, onMenu: (Track) -> Unit, header: @Composable () -> Unit = {}) {
@@ -239,7 +250,7 @@ fun SongRow(t: Track, current: Boolean, onPlay: () -> Unit, onMenu: () -> Unit) 
         Text(t.artist, style = Type.Small, color = Tone.Mist, maxLines = 1, overflow = TextOverflow.Ellipsis)
         q?.let { Text(it.label(t.format), style = Type.Small, color = if (it.lossless) Tone.Teal else Tone.Mist, maxLines = 1) }
     }
-    RoundIcon(Icons.DotsVertical, "${t.title} के विकल्प", tint = Tone.Mist, onClick = onMenu)
+    RoundIcon(Icons.DotsVertical, tr("${t.title} के विकल्प", "Options for ${t.title}"), tint = Tone.Mist, onClick = onMenu)
 }
 
 @Composable
@@ -254,16 +265,16 @@ fun GroupScreen(page: Page.Group, back: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         TopBar(page.title, back) {
-            if (page.playlist != null && page.playlist != Playlists.FAVOURITES) RoundIcon(Icons.DeleteOutline, "प्लेलिस्ट हटाएँ", tint = Tone.Mist) {
+            if (page.playlist != null && page.playlist != Playlists.FAVOURITES) RoundIcon(Icons.DeleteOutline, tr("प्लेलिस्ट हटाएँ", "Delete playlist"), tint = Tone.Mist) {
                 Playlists.delete(page.playlist)
                 back()
             }
         }
-        if (tracks.isEmpty()) Empty(Icons.PlaylistMusic, "यहाँ अभी कोई गाना नहीं", "किसी गाने के तीन बिंदु दबाकर उसे यहाँ जोड़ें।")
+        if (tracks.isEmpty()) Empty(Icons.PlaylistMusic, tr("यहाँ अभी कोई गाना नहीं", "No songs here yet"), tr("किसी गाने के तीन बिंदु दबाकर उसे यहाँ जोड़ें।", "Tap the three dots on a song to add it here."))
         else SongList(tracks, { menu = it }, header = {
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BigButton("चलाएँ", Modifier.weight(1f), Icons.Play) { PlayerHub.play(tracks, 0) }
-                BigButton("मिलाकर", Modifier.weight(1f), Icons.Shuffle, quiet = true) {
+                BigButton(tr("चलाएँ", "Play"), Modifier.weight(1f), Icons.Play) { PlayerHub.play(tracks, 0) }
+                BigButton(tr("मिलाकर", "Shuffle"), Modifier.weight(1f), Icons.Shuffle, quiet = true) {
                     PlayerHub.play(tracks, tracks.indices.random(), shuffle = true)
                 }
             }
@@ -292,22 +303,22 @@ fun TrackSheet(t: Track, from: String?, close: () -> Unit) {
                 }
             }
             if (choosing) {
-                Entry(Icons.Plus, "नई प्लेलिस्ट", null) { naming = true }
+                Entry(Icons.Plus, tr("नई प्लेलिस्ट", "New playlist"), null) { naming = true }
                 playlists.filter { it.id != Playlists.FAVOURITES }.forEach { p ->
-                    Entry(Icons.PlaylistMusic, p.name, "${p.tracks.size} गाने") {
+                    Entry(Icons.PlaylistMusic, p.name, tr("${p.tracks.size} गाने", "${p.tracks.size} songs")) {
                         Playlists.add(p.id, t.id)
                         close()
                     }
                 }
             } else {
                 val fav = playlists.firstOrNull { it.id == Playlists.FAVOURITES }?.tracks.orEmpty().contains(t.id)
-                Entry(Icons.PlaylistPlay, "इसके बाद चलाएँ", null) { PlayerHub.playNext(t); close() }
-                Entry(if (fav) Icons.Heart else Icons.HeartOutline, if (fav) "पसंदीदा से हटाएँ" else "पसंदीदा में डालें", null) {
+                Entry(Icons.PlaylistPlay, tr("इसके बाद चलाएँ", "Play next"), null) { PlayerHub.playNext(t); close() }
+                Entry(if (fav) Icons.Heart else Icons.HeartOutline, if (fav) tr("पसंदीदा से हटाएँ", "Remove from favourites") else tr("पसंदीदा में डालें", "Add to favourites"), null) {
                     Playlists.toggleFavourite(t.id)
                     close()
                 }
-                Entry(Icons.PlaylistPlus, "प्लेलिस्ट में डालें", null) { choosing = true }
-                if (from != null && from != Playlists.FAVOURITES) Entry(Icons.DeleteOutline, "इस प्लेलिस्ट से हटाएँ", null) {
+                Entry(Icons.PlaylistPlus, tr("प्लेलिस्ट में डालें", "Add to playlist"), null) { choosing = true }
+                if (from != null && from != Playlists.FAVOURITES) Entry(Icons.DeleteOutline, tr("इस प्लेलिस्ट से हटाएँ", "Remove from this playlist"), null) {
                     Playlists.remove(from, t.id)
                     close()
                 }
@@ -322,17 +333,17 @@ fun NameSheet(first: String?, close: () -> Unit) {
     var name by remember { mutableStateOf("") }
     ModalBottomSheet(close, containerColor = Tone.Raised) {
         Column(Modifier.navigationBarsPadding().padding(20.dp, 0.dp, 20.dp, 20.dp)) {
-            Text("प्लेलिस्ट का नाम", style = Type.Title)
+            Text(tr("प्लेलिस्ट का नाम", "Playlist name"), style = Type.Title)
             Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Tone.Lifted).padding(16.dp)) {
-                if (name.isEmpty()) Text("जैसे: सफ़र के गाने", color = Tone.Mist)
+                if (name.isEmpty()) Text(tr("जैसे: सफ़र के गाने", "For example: Travel songs"), color = Tone.Mist)
                 BasicTextField(
                     name, { name = it.take(40) }, Modifier.fillMaxWidth(), singleLine = true,
                     textStyle = Type.Body.copy(color = Tone.Cream), cursorBrush = SolidColor(Tone.Brass)
                 )
             }
             Spacer(Modifier.height(16.dp))
-            BigButton("बनाएँ", Modifier.fillMaxWidth()) {
+            BigButton(tr("बनाएँ", "Create"), Modifier.fillMaxWidth()) {
                 if (name.isNotBlank()) {
                     Playlists.create(name, first)
                     close()

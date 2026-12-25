@@ -24,6 +24,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.sumitbagvar.purebit.MainActivity
 import com.sumitbagvar.purebit.R
+import com.sumitbagvar.purebit.data.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -85,7 +86,7 @@ class EngineService : Service() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "साउंड इंजन", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) }
+            NotificationChannel(CHANNEL, tr("साउंड इंजन", "Sound engine"), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) }
         )
         promote()
         ContextCompat.registerReceiver(
@@ -140,13 +141,13 @@ class EngineService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_note)
-            .setContentTitle(if (s.active) "साउंड इंजन चालू" else "इस पर बंद है")
-            .setContentText(s.output.name + (if (s.active) " · " + s.profile.style.label else ""))
+            .setContentTitle(if (s.active) tr("साउंड इंजन चालू", "Sound engine on") else tr("इस पर बंद है", "Off for this output"))
+            .setContentText(s.output.label + (if (s.active) " · " + s.profile.style.label else ""))
             .setContentIntent(open)
             .setOngoing(true)
             .setSilent(true)
             .setShowWhen(false)
-            .addAction(0, if (s.active) "बंद करें" else "चालू करें", toggle)
+            .addAction(0, if (s.active) tr("बंद करें", "Turn off") else tr("चालू करें", "Turn on"), toggle)
             .build()
     }
 

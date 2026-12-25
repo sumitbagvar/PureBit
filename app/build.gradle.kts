@@ -12,8 +12,8 @@ android {
         applicationId = "com.sumitbagvar.purebit"
         minSdk = 28
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "2.0"
     }
 
     // One fixed key, so a new APK installs over the old one instead of asking to uninstall first.
@@ -65,4 +65,5 @@ dependencies {
     implementation("androidx.palette:palette-ktx:1.0.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

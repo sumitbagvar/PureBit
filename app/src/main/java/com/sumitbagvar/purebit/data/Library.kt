@@ -90,8 +90,8 @@ object Library {
                     Track(
                         id = id.toString(),
                         title = q.getString(1) ?: path.substringAfterLast('/'),
-                        artist = known(q.getString(2)) ?: "अनजान कलाकार",
-                        album = known(q.getString(3)) ?: "अनजान एल्बम",
+                        artist = known(q.getString(2)) ?: tr("अनजान कलाकार", "Unknown artist"),
+                        album = known(q.getString(3)) ?: tr("अनजान एल्बम", "Unknown album"),
                         albumId = q.getLong(4),
                         durationMs = q.getLong(5),
                         uri = ContentUris.withAppendedId(base, id),

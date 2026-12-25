@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.sumitbagvar.purebit.data.tr
 import com.sumitbagvar.purebit.dsp.Curve
 import kotlin.math.abs
 import kotlin.math.ln
@@ -140,7 +141,7 @@ fun TopBar(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit =
     Modifier.fillMaxWidth().padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
     verticalAlignment = Alignment.CenterVertically
 ) {
-    RoundIcon(Icons.ChevronLeft, "पीछे", glyph = 30.dp, onClick = onBack)
+    RoundIcon(Icons.ChevronLeft, tr("पीछे", "Back"), glyph = 30.dp, onClick = onBack)
     Text(title, Modifier.weight(1f).padding(start = 4.dp), style = Type.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
     trailing()
 }
@@ -232,7 +233,7 @@ fun CurveView(
         }
     }
     val ink = if (active) Tone.Brass else Tone.Mist
-    Canvas(modifier.semantics { contentDescription = "आवाज़ की ट्यूनिंग का ग्राफ़" }.then(touch)) {
+    Canvas(modifier.semantics { contentDescription = tr("आवाज़ की ट्यूनिंग का ग्राफ़", "Tuning graph") }.then(touch)) {
         val base = size.height - 22.dp.toPx()
         fun y(g: Float) = base / 2 - g / range * (base / 2)
         for (g in intArrayOf(-10, -5, 0, 5, 10)) drawLine(
@@ -275,7 +276,7 @@ fun Seek(position: Long, duration: Long, tint: Color, onSeek: (Long) -> Unit, on
     Canvas(
         Modifier.fillMaxWidth().height(36.dp)
             .semantics {
-                contentDescription = "गाने में आगे-पीछे"
+                contentDescription = tr("गाने में आगे-पीछे", "Position in song")
                 progressBarRangeInfo = ProgressBarRangeInfo(position.toFloat(), 0f..duration.coerceAtLeast(1).toFloat())
                 setProgress { v ->
                     done(v.toLong())

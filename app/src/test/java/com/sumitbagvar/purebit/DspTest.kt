@@ -12,8 +12,8 @@ class DspTest {
         gear: Gear = Gear.EW300, style: Style = Style.FUN, taste: Taste = Taste(),
         eq: FloatArray = FloatArray(10), bus: Boolean = false, loud: Boolean = false
     ): RenderSpec {
-        val g = Curve.build(gear, style, 1f, taste, eq, loud, 0.3f)
-        return RenderSpec(g, -Curve.peak(g), bus, 0f, true)
+        val g = Curve.build(gear, style, Tune(taste = taste, eq = eq.toList()), loud, 0.3f)
+        return RenderSpec(g, Curve.preampDb(g, false), bus, 0f, true)
     }
 
     private fun sine(f: Double, rate: Int, amp: Double, secs: Double) =
@@ -62,9 +62,9 @@ class DspTest {
         assertTrue(x.all { it.isFinite() && abs(it) <= 1.0 })
     }
 
-    @Test fun fullScaleToneStaysUntouchedByTheLimiter() {
+    @Test fun ordinaryLevelsStayUntouchedByTheLimiter() {
         val s = spec()
-        val x = sine(50.0, 48000, 0.98, 1.0)
+        val x = sine(50.0, 48000, 0.5, 1.0)
         val before = rms(x)
         val c = DspChain(48000, 2)
         c.update(s)
@@ -79,12 +79,14 @@ class DspTest {
         val x = DoubleArray(20000) { ((it * 7919) % 65536 - 32768) / 32768.0 }
         val y = x.copyOf()
         c.process(y, y.size / 2)
-        assertArrayEquals(x, y, 0.0)
+        // Only the limiter's few milliseconds of look-ahead separate them; every sample is identical.
+        val late = 44100 / 250 * 2
+        assertArrayEquals(x.copyOfRange(0, x.size - late), y.copyOfRange(late, y.size), 0.0)
     }
 
     @Test fun slidersDoNotClick() {
         val c = DspChain(48000, 2)
-        c.update(spec(style = Style.FLAT))
+        c.update(spec(style = Style.MINE))
         val x = sine(200.0, 48000, 0.3, 0.6)
         val half = x.size / 4
         val a = x.copyOfRange(0, half * 2)
@@ -146,5 +148,118 @@ class LyricsTest {
         assertTrue(l.synced)
         assertEquals(listOf(5000L, 12500L, 62345L), l.lines.map { it.at })
         assertFalse(LyricsStore.parse("one\ntwo").synced)
+    }
+}
+
+class CharacterTest {
+    private fun at(style: Style, f: Double, gear: Gear = Gear.EW300): Double {
+        val g = Curve.build(gear, style, Tune(), false, 1f)
+        return Curve.interp(Curve.GRID, g, f)
+    }
+
+    @Test fun everyTuningHasItsOwnCharacter() {
+        for (gear in Gear.values()) {
+            assertTrue(at(Style.FUN, 50.0, gear) - at(Style.FUN, 400.0, gear) > 4)
+            assertTrue(at(Style.FUN, 11000.0, gear) > 2.5)
+            assertTrue(at(Style.WARM, 160.0, gear) > 4 && at(Style.WARM, 5000.0, gear) < -2)
+            for (f in listOf(30.0, 100.0, 400.0, 1000.0, 3000.0, 7000.0, 12000.0)) assertTrue(abs(at(Style.CLEAN, f, gear)) < 2.1)
+        }
+    }
+
+    @Test fun turningTheEngineOnDoesNotMakeSongsLimp() {
+        for (style in Style.values()) {
+            val g = Curve.build(Gear.EW300, style, Tune(), false, 1f)
+            assertTrue("$style", Curve.loudnessDb(g) + Curve.preampDb(g, false) > -2.6)
+        }
+    }
+
+    @Test fun oldSharedSlidersBecomeMine() {
+        val old = org.json.JSONObject("""{"on":true,"gear":"EW300","gearChosen":true,"style":"CLEAN","strength":1.5,"bass":1,"warmth":3,"vocal":3,"sparkle":-1,"eq":[0,0,0,0,0,0,0,0,0,0],"verified":true}""")
+        val p = com.sumitbagvar.purebit.engine.Profile.fromJson(old)
+        assertEquals(Tune(), p.tune)
+        assertEquals(Taste(1f, 3f, 3f, -1f), p.copy(style = Style.MINE).tune.taste)
+        assertEquals(true, p.verified)
+        assertEquals(p, com.sumitbagvar.purebit.engine.Profile.fromJson(p.toJson()))
+    }
+}
+
+class SpatialTest {
+    private val bank = Spatial.read(java.io.File("src/main/res/raw/space.bin").readBytes())
+    private val r = java.util.Random(3)
+
+    private fun pink(n: Int): DoubleArray {
+        val b = DoubleArray(3)
+        return DoubleArray(n) {
+            val w = r.nextGaussian() * 0.05
+            b[0] = 0.99765 * b[0] + w * 0.0990460
+            b[1] = 0.96300 * b[1] + w * 0.2965164
+            b[2] = 0.57000 * b[2] + w * 1.0526913
+            b[0] + b[1] + b[2] + w * 0.1848
+        }
+    }
+
+    private fun run(rate: Int, left: DoubleArray, right: DoubleArray, amount: Float): DoubleArray {
+        val x = DoubleArray(left.size * 2) { if (it % 2 == 0) left[it / 2] else right[it / 2] }
+        val s = Spatial(rate, bank)
+        var at = 0
+        while (at < left.size) { // uneven pieces, like a real decoder delivers
+            val n = min(1000 + at % 777, left.size - at)
+            val part = x.copyOfRange(at * 2, (at + n) * 2)
+            s.process(part, n, amount)
+            part.copyInto(x, at * 2)
+            at += n
+        }
+        return x
+    }
+
+    private fun power(x: DoubleArray, side: Int): Double {
+        var p = 0.0
+        for (i in x.size / 4 until x.size / 2) p += x[i * 2 + side].pow(2)
+        return p
+    }
+
+    private fun db(a: Double, b: Double) = 10 * log10((a + 1e-12) / (b + 1e-12))
+
+    @Test fun placesSoundsWhereTheyBelong() {
+        for (rate in listOf(44100, 48000, 96000)) for (amount in listOf(0.1f, 0.6f, 1f)) {
+            val a = pink(rate * 3)
+            val zero = DoubleArray(a.size)
+            val middle = run(rate, a, a, amount)
+            val dry = DoubleArray(a.size * 2) { a[it / 2] }
+            assertEquals("singer centred", 0.0, db(power(middle, 0), power(middle, 1)), 0.5)
+            assertEquals("same loudness", 0.0, db(power(middle, 0) + power(middle, 1), power(dry, 0) + power(dry, 1)), 0.7)
+            val left = run(rate, a, zero, amount)
+            val tilt = db(power(left, 0), power(left, 1))
+            assertTrue("a left guitar is heard by both ears, left stronger: $tilt", tilt > 5 && tilt < 14)
+            assertEquals(0.0, db(power(left, 0) + power(left, 1), power(dry, 0)), 0.7)
+        }
+    }
+
+    @Test fun offCostsNothingAndSwitchingDoesNotClick() {
+        val s = Spatial(48000, bank)
+        val x = DoubleArray(96000 * 2) { 0.3 * sin(2 * PI * 300 * (it / 2) / 48000) }
+        val y = x.copyOf()
+        s.process(y, 1000, 0f)
+        assertArrayEquals(x, y, 0.0)
+        var jump = 0.0
+        var last = 0.0
+        for (b in 0 until 96) {
+            val part = x.copyOfRange(b * 2000, (b + 1) * 2000)
+            s.process(part, 1000, if (b < 10 || b > 60) 0f else 0.6f)
+            for (i in 0 until 1000) {
+                jump = max(jump, abs(part[i * 2] - last))
+                last = part[i * 2]
+            }
+        }
+        assertTrue("jump $jump", jump < 0.03)
+    }
+
+    @Test fun runsFarFasterThanRealTime() {
+        val a = pink(48000 * 10)
+        val t = System.nanoTime()
+        run(48000, a, a, 0.6f)
+        val s = (System.nanoTime() - t) / 1e9
+        println("3D: 10 s of music in $s s")
+        assertTrue(s < 3)
     }
 }

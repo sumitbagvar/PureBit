@@ -38,7 +38,20 @@ class DspChain(private val sampleRate: Int, private val channels: Int) {
     private var env = 0.0
     private var hp = 0.0
     private var levelGain = 1.0
+
+    // The limiter looks a few milliseconds ahead, so it eases down before a peak instead of
+    // slicing it, and the punch of a drum survives.
+    private val ahead = max(8, sampleRate / 250)
+    private val line = DoubleArray(ahead * channels)
+    private val need = DoubleArray(ahead + 1) { 1.0 }
+    private var needAt = 0
+    private val eased = DoubleArray(ahead) { 1.0 }
+    private var easedSum = ahead.toDouble()
     private var limit = 1.0
+    private var at = 0
+    private var calm = ahead * 200
+
+    private val space = if (channels == 2) Spatial.bank?.let { Spatial(sampleRate, it) } else null
 
     private val glide = 1 - exp(-BLOCK / (0.03 * sampleRate))
     private val envUp = 1 - exp(-1 / (0.03 * sampleRate))
@@ -80,6 +93,12 @@ class DspChain(private val sampleRate: Int, private val channels: Int) {
         hp = 0.0
         levelGain = 1.0
         limit = 1.0
+        line.fill(0.0)
+        need.fill(1.0)
+        eased.fill(1.0)
+        easedSum = ahead.toDouble()
+        calm = ahead * 200
+        space?.reset()
     }
 
     private fun coefficients(k: Int) {
@@ -126,6 +145,7 @@ class DspChain(private val sampleRate: Int, private val channels: Int) {
 
     /** Processes interleaved samples in place. */
     fun process(x: DoubleArray, frames: Int) {
+        space?.process(x, frames, spec?.takeIf { it.active }?.space ?: 0f)
         var start = 0
         while (start < frames) {
             if (gliding) step()
@@ -168,8 +188,6 @@ class DspChain(private val sampleRate: Int, private val channels: Int) {
                 s2[k] = if (abs(q) < 1e-25) 0.0 else q
             }
         }
-        // Switched off means untouched: not even the limiter may alter a sample.
-        if (!gliding && spec?.active != true) return
         val level = mixNow > 0.001
         for (f in start until end) {
             val o = f * channels
@@ -194,9 +212,33 @@ class DspChain(private val sampleRate: Int, private val channels: Int) {
                 x[o + c] *= g
                 top = max(top, abs(x[o + c]))
             }
-            limit += (1 - limit) * limitBack
-            if (top * limit > CEILING) limit = CEILING / top
-            if (limit < 0.999999) for (c in 0 until channels) x[o + c] *= limit
+            // Switched off means untouched: not even the limiter may alter a sample.
+            val hold = if (gliding || spec?.active == true) if (top > CEILING) CEILING / top else 1.0 else 1.0
+            need[needAt] = hold
+            if (++needAt > ahead) needAt = 0
+            if (hold < 1.0) calm = 0
+            if (calm < ahead * 200) {
+                var lowest = 1.0
+                for (v in need) if (v < lowest) lowest = v
+                limit = min(lowest, limit + (1 - limit) * limitBack)
+                if (limit > 0.99999) limit = 1.0
+                easedSum += limit - eased[at]
+                eased[at] = limit
+                calm++
+                if (calm == ahead * 200) {
+                    limit = 1.0
+                    eased.fill(1.0)
+                    easedSum = ahead.toDouble()
+                }
+            }
+            val turn = if (calm >= ahead * 200) 1.0 else min(1.0, easedSum / ahead)
+            for (c in 0 until channels) {
+                val p = at * channels + c
+                val late = line[p]
+                line[p] = x[o + c]
+                x[o + c] = late * turn
+            }
+            if (++at == ahead) at = 0
         }
     }
 

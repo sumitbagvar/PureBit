@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sumitbagvar.purebit.data.Library
+import com.sumitbagvar.purebit.data.tr
 import com.sumitbagvar.purebit.engine.EngineService
 import com.sumitbagvar.purebit.player.PlayerHub
 import com.sumitbagvar.purebit.ui.EarTestScreen
@@ -134,9 +135,9 @@ private fun Root(openPlayer: Boolean, opened: () -> Unit) {
             MiniPlayer { go(Page.Player) }
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 4.dp)) {
                 for ((p, icon, label) in listOf(
-                    Triple(Page.Sound, Icons.TuneVariant, "आवाज़"),
-                    Triple(Page.Library, Icons.MusicNote, "गाने"),
-                    Triple(Page.Radio, Icons.Radio, "रेडियो")
+                    Triple(Page.Sound, Icons.TuneVariant, tr("आवाज़", "Sound")),
+                    Triple(Page.Library, Icons.MusicNote, tr("गाने", "Songs")),
+                    Triple(Page.Radio, Icons.Radio, tr("रेडियो", "Radio"))
                 )) {
                     val on = tab == p
                     Column(
