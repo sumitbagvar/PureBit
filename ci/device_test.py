@@ -12,7 +12,8 @@ def shot(n):
 
 def nodes():
     for _ in range(4):
-        sh("uiautomator", "dump", "/sdcard/u.xml")
+        m = sh("uiautomator", "dump", "/sdcard/u.xml")
+        if "dumped" not in m: print("DUMP", m.strip()[:200], flush=True)
         x = subprocess.run(["adb", "exec-out", "cat", "/sdcard/u.xml"], capture_output=True).stdout.decode("utf8", "ignore")
         try: return list(ET.fromstring(x).iter("node"))
         except ET.ParseError: time.sleep(1)
@@ -40,7 +41,8 @@ def ok(name, good, detail=""):
 
 def effects():
     d = sh("dumpsys", "media.audio_flinger")
-    return d, [l for l in d.splitlines() if "ynamics" in l]
+    part = d.split("Effect Chains")[1:] if "Effect Chains" in d else []
+    return d, [l for x in part for l in x.splitlines() if "ynamics" in l or "Session" in l]
 
 def back(): sh("input", "keyevent", "4"); time.sleep(1)
 
@@ -53,6 +55,7 @@ for p in ("READ_MEDIA_AUDIO", "POST_NOTIFICATIONS"): sh("pm", "grant", PKG, "and
 sh("logcat", "-c")
 sh("am", "start", "-W", "-n", PKG + "/.MainActivity"); time.sleep(6)
 shot("01-sound")
+print("SEEN", [n.get("text") for n in nodes()][:40], flush=True)
 ok("app opened", find("अपनी पसंद") is not None or find("साउंड इंजन", False) is not None)
 sw = [n for n in nodes() if n.get("checkable") == "true"]
 if sw and sw[0].get("checked") != "true":
