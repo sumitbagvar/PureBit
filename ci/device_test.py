@@ -84,7 +84,8 @@ back()
 if tap("आवाज़ का रास्ता", scroll=6): shot("08-path-empty"); back()
 if tap("ईयरफ़ोन और असर", scroll=6): shot("09-reach"); tap("असर जाँचें"); shot("10-muffled"); time.sleep(5); shot("11-asked"); back()
 for _ in range(4): sh("input", "swipe", "30", "500", "30", "1900", "200")
-tap("3D आवाज़", scroll=8); shot("11b-3d"); ok("3D turned on", find("फैलाव") is not None)
+tap("3D आवाज़", scroll=8); shot("11b-3d"); ok("3D turned on", find("घेराव") is not None)
+sh("input", "swipe", "30", "1500", "30", "1000", "400"); shot("11c-3d-rooms")
 tap("गाने"); time.sleep(3); shot("12-songs")
 tap("Lossless 24-96"); time.sleep(4); shot("13-playing-list")
 s = sh("dumpsys", "media_session"); ok("own player plays", "state=PLAYING" in s or "state=3" in s)
@@ -109,7 +110,47 @@ tap("आवाज़"); [sh("input", "swipe", "30", "500", "30", "1900", "200") 
 tap("कान से चुनकर ट्यून करें", scroll=6); shot("22-ear-test")
 for i in range(8): tap("A अच्छी" if i % 2 else "B अच्छी")
 time.sleep(1); shot("23-ear-done"); ok("ear tuning finishes", find("हो गया, यह आपकी आवाज़ है") is not None)
-back(); tap("English", scroll=8); shot("23b-english-end")
+back()
+def lanes(d):
+    """Which output each app's track and each effect ended up on."""
+    out = []; cur = None
+    for l in d.splitlines():
+        m = re.match(r"Output thread \S+, name (\S+), .*type \d+ \((\w+)\)", l)
+        if m: cur = m.group(1); continue
+        if l.startswith("Input thread") or "Historical" in l: cur = None
+        if cur and re.match(r"\s+(F|)\s*\d+\s+yes\s", l): out.append(cur + " TRACK " + " ".join(l.split()[:16]))
+        if cur and re.search(r"\d+ Effect Chains", l) and not l.strip().startswith("0"): out.append(cur + " CHAINS " + l.strip())
+        if cur and "Session State" in l: out.append(cur + " EFFECT")
+    return out
+def everywhere(name, setup):
+    setup(); sh("logcat", "-c"); tap("चालू करें", scroll=3); time.sleep(3)
+    print("OTHER", sh("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "content://media/external/audio/media/" + mid.group(1), "-t", "audio/flac").replace("\n", " ")[:120])
+    time.sleep(13); d = sh("dumpsys", "media.audio_flinger"); open(f"{OUT}/flinger-{name}.txt", "w").write(d)
+    lg = [l for l in sh("logcat", "-d", "-v", "brief").splitlines() if "PureBit" in l and ("everywhere" in l or "mute" in l)]
+    for l in lg[-6:] + lg[:2]: print("EVERY", name, l[:200])
+    for l in lanes(d): print("LANE", name, l)
+    print("VOL", name, [l.strip() for l in sh("dumpsys", "audio").splitlines() if "streamVolume" in l][:12:1])
+    lv = [(int(m.group(1)), int(m.group(2))) for l in lg for m in [re.search(r"in=(-?\d+)dB out=(-?\d+)dB", l)] if m]
+    ok(f"3D for other apps: {name}", any(a > -60 and b > -70 for a, b in lv), str(lv[-3:]))
+    shot("25-" + name); back(); time.sleep(1); sh("am", "start", "-n", PKG + "/.MainActivity"); time.sleep(2)
+    tap("बंद करें", scroll=2)
+sh("input", "keyevent", "127"); time.sleep(1)
+mid = re.search(r"_id=(\d+)", sh("content", "query", "--uri", "content://media/external/audio/media", "--projection", "_id"))
+sh("pm", "grant", PKG, "android.permission.RECORD_AUDIO"); sh("appops", "set", PKG, "PROJECT_MEDIA", "allow")
+for _ in range(4): sh("input", "swipe", "30", "500", "30", "1900", "200")
+tap("सभी ऐप में 3D", scroll=8); shot("24b-everywhere")
+everywhere("lanes", lambda: None)
+def second():
+    tap("चालू करें", scroll=2); time.sleep(3); tap("दो आवाज़ें या गूँज आ रही है", scroll=3); time.sleep(2)
+everywhere("volume", second)
+def third():
+    sh("pm", "grant", PKG, "android.permission.DUMP"); time.sleep(3); tap("इसी तरीके से चलाएँ", scroll=4); time.sleep(1)
+    for _ in range(3): sh("input", "swipe", "30", "500", "30", "1900", "200")
+everywhere("apps", third)
+sh("pm", "revoke", PKG, "android.permission.DUMP"); time.sleep(1)
+sh("am", "start", "-n", PKG + "/.MainActivity"); time.sleep(3); shot("26-after")
+if find("सभी ऐप में 3D") and not find("आवाज़"): back()
+tap("English", scroll=8); shot("23b-english-end")
 [sh("input", "swipe", "30", "500", "30", "1900", "200") for _ in range(4)]; time.sleep(1); shot("23c-english")
 hindi = [n.get("text") for n in nodes() if re.search("[\u0900-\u097f]", (n.get("text") or ""))]
 ok("English everywhere on the sound screen", not hindi, str(hindi)); tap("Songs"); shot("23d-english-songs"); tap("Radio"); shot("23e-english-radio")
@@ -123,6 +164,7 @@ if mid:
     ok("effect enabled for other apps", bool(m) and m.group(3) == "y", m.group(0).split("\n")[-1].strip() if m else "")
 log = sh("logcat", "-d", "-v", "brief"); open(f"{OUT}/logcat.txt", "w").write(log)
 crash = [l for l in log.splitlines() if "FATAL EXCEPTION" in l or (PKG in l and "ANR in" in l)]
+[print("LOG2", l[:200]) for l in log.splitlines() if "AndroidRuntime" in l and "E/" in l][:20]
 ok("no crash", not crash, " ".join(crash[:3]))
 for l in log.splitlines():
     if "PureBit" in l or "AndroidRuntime" in l and "E/" in l: print("LOG", l[:300])
