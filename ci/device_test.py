@@ -47,8 +47,12 @@ def effects():
 def back(): sh("input", "keyevent", "4"); time.sleep(1)
 
 sh("settings", "put", "system", "screen_off_timeout", "1800000")
-sh("mkdir", "-p", "/sdcard/Music/Test")
-for f in sorted(os.listdir("media")): subprocess.run(["adb", "push", f"media/{f}", "/sdcard/Music/Test/"], check=True)
+time.sleep(30)  # a fresh emulator is still mounting storage and starting its launcher
+for f in sorted(os.listdir("media")):
+    for _ in range(10):
+        sh("mkdir", "-p", "/sdcard/Music/Test")
+        if subprocess.run(["adb", "push", f"media/{f}", "/sdcard/Music/Test/"]).returncode == 0: break
+        time.sleep(5)
 sh("content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(4)
 r = subprocess.run(["adb", "install", "-r", sys.argv[1]], capture_output=True, text=True); ok("install", "Success" in r.stdout, r.stdout + r.stderr)
 for p in ("READ_MEDIA_AUDIO", "POST_NOTIFICATIONS"): sh("pm", "grant", PKG, "android.permission." + p)
