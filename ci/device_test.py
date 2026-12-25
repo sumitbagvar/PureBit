@@ -52,6 +52,10 @@ for f in sorted(os.listdir("media")): subprocess.run(["adb", "push", f"media/{f}
 sh("content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(4)
 r = subprocess.run(["adb", "install", "-r", sys.argv[1]], capture_output=True, text=True); ok("install", "Success" in r.stdout, r.stdout + r.stderr)
 for p in ("READ_MEDIA_AUDIO", "POST_NOTIFICATIONS"): sh("pm", "grant", PKG, "android.permission." + p)
+sh("settings", "put", "global", "hide_error_dialogs", "1")
+for _ in range(6):
+    if not find("Wait"): break
+    tap("Wait"); time.sleep(10)
 sh("logcat", "-c")
 sh("am", "start", "-W", "-n", PKG + "/.MainActivity"); time.sleep(6)
 shot("01-sound")
