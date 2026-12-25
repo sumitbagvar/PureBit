@@ -28,9 +28,12 @@ class EqDesigner(val sampleRate: Int) {
             f *= 2.0.pow(SPACING)
         }
         centres = list.toDoubleArray()
-        val q = 1 / (2 * sinh(ln(2.0) / 2 * SPACING * 1.35))
         cosW = DoubleArray(centres.size) { cos(2 * PI * centres[it] / sampleRate) }
-        alpha = DoubleArray(centres.size) { sin(2 * PI * centres[it] / sampleRate) / (2 * q) }
+        alpha = DoubleArray(centres.size) {
+            // Bandwidth form: keeps treble filters as wide as asked even close to half the sample rate.
+            val w = 2 * PI * centres[it] / sampleRate
+            sin(w) * sinh(ln(2.0) / 2 * SPACING * 1.9 * w / sin(w))
+        }
         val n = centres.size
         val m = Array(n) { i -> DoubleArray(n) { k -> responseDb(k, 6.0, centres[i]) / 6.0 } }
         inverse = invert(m)

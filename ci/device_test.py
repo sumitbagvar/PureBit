@@ -1,0 +1,101 @@
+"""Installs the APK on an emulator, uses it like a listener would, and keeps screenshots."""
+import re, subprocess, sys, time, os, xml.etree.ElementTree as ET
+OUT = "shots"; os.makedirs(OUT, exist_ok=True); PKG = "com.sumitbagvar.purebit"; fails = []
+
+def sh(*a, check=False):
+    r = subprocess.run(["adb", "shell", *a], capture_output=True, text=True, timeout=120)
+    return r.stdout + r.stderr
+
+def shot(n):
+    time.sleep(1.2)
+    open(f"{OUT}/{n}.png", "wb").write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+
+def nodes():
+    for _ in range(4):
+        sh("uiautomator", "dump", "/sdcard/u.xml")
+        x = subprocess.run(["adb", "exec-out", "cat", "/sdcard/u.xml"], capture_output=True).stdout.decode("utf8", "ignore")
+        try: return list(ET.fromstring(x).iter("node"))
+        except ET.ParseError: time.sleep(1)
+    return []
+
+def box(n): return list(map(int, re.findall(r"\d+", n.get("bounds"))))
+
+def find(t, exact=True):
+    for n in nodes():
+        for k in ("text", "content-desc"):
+            v = n.get(k) or ""
+            if (v == t) if exact else (t in v): return box(n)
+
+def tap(t, exact=True, scroll=0):
+    for i in range(scroll + 1):
+        b = find(t, exact)
+        if b and b[3] - b[1] > 20:
+            sh("input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1.2); return True
+        if i < scroll: sh("input", "swipe", "540", "1500", "540", "700", "300"); time.sleep(0.6)
+    ok(f"found '{t}'", False); return False
+
+def ok(name, good, detail=""):
+    print(("PASS " if good else "FAIL ") + name, detail, flush=True)
+    if not good: fails.append(name)
+
+def effects():
+    d = sh("dumpsys", "media.audio_flinger")
+    return d, [l for l in d.splitlines() if "ynamics" in l]
+
+def back(): sh("input", "keyevent", "4"); time.sleep(1)
+
+sh("settings", "put", "system", "screen_off_timeout", "1800000")
+sh("mkdir", "-p", "/sdcard/Music/Test")
+for f in sorted(os.listdir("media")): subprocess.run(["adb", "push", f"media/{f}", "/sdcard/Music/Test/"], check=True)
+sh("content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(4)
+r = subprocess.run(["adb", "install", "-r", sys.argv[1]], capture_output=True, text=True); ok("install", "Success" in r.stdout, r.stdout + r.stderr)
+for p in ("READ_MEDIA_AUDIO", "POST_NOTIFICATIONS"): sh("pm", "grant", PKG, "android.permission." + p)
+sh("logcat", "-c")
+sh("am", "start", "-W", "-n", PKG + "/.MainActivity"); time.sleep(6)
+shot("01-sound")
+ok("app opened", find("अपनी पसंद") is not None or find("साउंड इंजन", False) is not None)
+sw = [n for n in nodes() if n.get("checkable") == "true"]
+if sw and sw[0].get("checked") != "true":
+    b = box(sw[0]); sh("input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(3)
+shot("02-sound-on")
+d, e = effects(); ok("engine attached to whole phone", bool(e), " | ".join(x.strip() for x in e[:3]))
+open(f"{OUT}/flinger-on.txt", "w").write(d)
+tap("गर्म"); shot("03-warm"); tap("मज़ेदार")
+sh("input", "swipe", "540", "1900", "540", "500", "400"); shot("04-sound-lower")
+sh("input", "swipe", "540", "1900", "540", "500", "400"); shot("05-sound-end")
+tap("बारीक EQ", scroll=1); shot("06-eq")
+g = find("आवाज़ की ट्यूनिंग का ग्राफ़")
+if g:
+    x = g[0] + int((g[2] - g[0]) * 0.23); y = (g[1] + g[3]) // 2 - 25
+    sh("input", "swipe", str(x), str(y), str(x), str(y - 170), "500"); shot("07-eq-dragged")
+    ok("EQ handle moves", find("सब शून्य") is not None); tap("सब शून्य")
+back()
+tap("आवाज़ का रास्ता", scroll=2); shot("08-path-empty"); back()
+tap("ईयरफ़ोन और असर", scroll=2); shot("09-reach"); tap("असर जाँचें"); shot("10-muffled"); time.sleep(5); shot("11-asked"); back()
+tap("गाने"); time.sleep(3); shot("12-songs")
+tap("Lossless 24-96"); time.sleep(4); shot("13-playing-list")
+s = sh("dumpsys", "media_session"); ok("own player plays", "state=PLAYING" in s or "state=3" in s)
+d, e = effects(); open(f"{OUT}/flinger-own.txt", "w").write(d)
+trk = [l.strip() for l in d.splitlines() if re.search(r"\b96000\b", l)]
+ok("96 kHz stream reaches Android", bool(trk), " | ".join(trk[:3]))
+tap("प्लेयर खोलें", False) if find("प्लेयर खोलें", False) else sh("input", "tap", "400", "2060")
+time.sleep(2); shot("14-player")
+if find("अगला गाना"):
+    tap("अगला गाना"); time.sleep(3); shot("15-next"); tap("आगे के गाने"); shot("16-queue"); back()
+    tap("सोने का टाइमर"); shot("17-sleep"); back()
+    tap("आवाज़ का रास्ता देखें", False) if find("आवाज़ का रास्ता देखें", False) else None
+back(); back()
+tap("एल्बम"); time.sleep(1); shot("18-albums")
+tap("प्लेलिस्ट"); shot("19-playlists")
+tap("रेडियो"); shot("20-radio"); tap("Main Mix"); time.sleep(14); shot("21-radio-on")
+s = sh("dumpsys", "media_session"); ok("radio plays", "state=PLAYING" in s or "state=3" in s)
+tap("आवाज़"); sh("input", "swipe", "540", "500", "540", "1900", "200"); sh("input", "swipe", "540", "500", "540", "1900", "200")
+tap("कान से चुनकर ट्यून करें", scroll=2); shot("22-ear-test")
+for i in range(8): tap("A अच्छी" if i % 2 else "B अच्छी")
+time.sleep(1); shot("23-ear-done"); ok("ear tuning finishes", find("हो गया, यह आपकी आवाज़ है") is not None)
+log = sh("logcat", "-d", "-v", "brief"); open(f"{OUT}/logcat.txt", "w").write(log)
+crash = [l for l in log.splitlines() if "FATAL EXCEPTION" in l or (PKG in l and "ANR in" in l)]
+ok("no crash", not crash, " ".join(crash[:3]))
+for l in log.splitlines():
+    if "PureBit" in l or "AndroidRuntime" in l and "E/" in l: print("LOG", l[:300])
+print("RESULT", "failed: " + ", ".join(fails) if fails else "all passed"); open(f"{OUT}/result.txt", "w").write("\n".join(fails)); sys.exit(bool(fails))

@@ -1,5 +1,6 @@
 package com.sumitbagvar.purebit
 
+import com.sumitbagvar.purebit.data.LyricsStore
 import com.sumitbagvar.purebit.dsp.*
 import com.sumitbagvar.purebit.engine.EarTuner
 import org.junit.Assert.*
@@ -136,5 +137,14 @@ class SessionTest {
           AudioPlaybackConfiguration piid:10 deviceIds:[2] type:android.media.AudioTrack u/pid:10103/903 state:started attr:AudioAttributes: usage=USAGE_MEDIA content=X flags=0x0 tags= bundle=null sessionId:161 mutedState:none
         """
         assertEquals(setOf(137), com.sumitbagvar.purebit.engine.PlayingSessions.parse(d, 10103))
+    }
+}
+
+class LyricsTest {
+    @Test fun readsSyncedAndPlainWords() {
+        val l = LyricsStore.parse("[ar:x]\n[00:12.50]one\n[01:02.345][00:05]two")
+        assertTrue(l.synced)
+        assertEquals(listOf(5000L, 12500L, 62345L), l.lines.map { it.at })
+        assertFalse(LyricsStore.parse("one\ntwo").synced)
     }
 }
