@@ -199,7 +199,7 @@ fun PathScreen(back: () -> Unit) {
                 Stop(track.format + tr(" फ़ाइल", " file"), bits + khz(path.sourceHz) + " kHz", track.title, true)
                 Stop(
                     "PureBit", if (spec.active) tr("64-bit में ट्यूनिंग, 32-bit में आगे", "Tuned in 64-bit, passed on in 32-bit") else tr("कोई बदलाव नहीं, 32-bit में आगे", "No change, passed on in 32-bit"),
-                    if (spec.active) tr("ट्यूनिंग चालू: ${s.profile.style.label}", "Tuning on: ${s.profile.style.label}") + (if (spec.space > 0) " · 3D" else "") else tr("साउंड इंजन बंद है", "Sound engine is off"), true
+                    if (spec.active) tr("ट्यूनिंग चालू: ${s.profile.style.label}", "Tuning on: ${s.profile.style.label}") + (if (spec.stage != null) " · 3D" else "") else tr("साउंड इंजन बंद है", "Sound engine is off"), true
                 )
                 Stop(
                     "Android",

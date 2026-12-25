@@ -50,9 +50,8 @@ class RenderSpec(
     val busMode: Boolean,
     val balance: Float,
     val active: Boolean,
-    /** 0 is off; above that, how far the 3D stage opens. */
-    val space: Float = 0f,
-    val phoneSpace: Boolean = false
+    /** The 3D place to listen in, or null for plain stereo. */
+    val stage: Stage? = null
 ) {
     fun gainAt(f: Double): Double = Curve.interp(Curve.GRID, gains, f)
 }

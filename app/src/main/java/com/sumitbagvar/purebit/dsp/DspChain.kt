@@ -145,7 +145,7 @@ class DspChain(private val sampleRate: Int, private val channels: Int) {
 
     /** Processes interleaved samples in place. */
     fun process(x: DoubleArray, frames: Int) {
-        space?.process(x, frames, spec?.takeIf { it.active }?.space ?: 0f)
+        space?.process(x, frames, spec?.takeIf { it.active }?.stage)
         var start = 0
         while (start < frames) {
             if (gliding) step()

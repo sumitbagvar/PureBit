@@ -5,6 +5,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import com.sumitbagvar.purebit.data.tr
 import com.sumitbagvar.purebit.dsp.Gear
+import com.sumitbagvar.purebit.dsp.Room
 import com.sumitbagvar.purebit.dsp.Style
 import com.sumitbagvar.purebit.dsp.Taste
 import com.sumitbagvar.purebit.dsp.Tune
@@ -42,8 +43,12 @@ data class Profile(
     val louder: Boolean = false,
     val balance: Float = 0f,
     val space: Boolean = false,
-    val spaceAmount: Float = 0.6f,
-    val phoneSpace: Boolean = false,
+    val spaceAmount: Float = 0.7f,
+    val room: Room = Room.THEATRE,
+    /** Ear size against the measured listener. */
+    val ear: Float = 1f,
+    /** The "Mine" that the latest ear test replaced. */
+    val pastMine: Tune? = null,
     val reach: Reach = Reach.AUTO,
     /** null until the listener has run the "does it work" check on this output. */
     val verified: Boolean? = null
@@ -57,9 +62,10 @@ data class Profile(
         .put("on", on).put("gear", gear.name).put("gearChosen", gearChosen).put("style", style.name)
         .put("tunes", JSONObject().also { all -> tunes.forEach { (s, t) -> all.put(s.name, write(t)) } })
         .put("bus", busMode).put("quiet", quietBass).put("louder", louder)
-        .put("space", space).put("spaceAmount", spaceAmount.toDouble()).put("phoneSpace", phoneSpace)
+        .put("space", space).put("spaceAmount", spaceAmount.toDouble()).put("room", room.name).put("ear", ear.toDouble())
         .put("balance", balance.toDouble()).put("reach", reach.name)
         .also { if (verified != null) it.put("verified", verified) }
+        .also { if (pastMine != null) it.put("pastMine", write(pastMine)) }
 
     companion object {
         private fun write(t: Tune) = JSONObject()
@@ -99,8 +105,10 @@ data class Profile(
                 louder = o.optBoolean("louder"),
                 balance = o.optDouble("balance", 0.0).toFloat(),
                 space = o.optBoolean("space"),
-                spaceAmount = o.optDouble("spaceAmount", 0.6).toFloat(),
-                phoneSpace = o.optBoolean("phoneSpace"),
+                spaceAmount = o.optDouble("spaceAmount", 0.7).toFloat(),
+                room = Room.values().firstOrNull { it.name == o.optString("room") } ?: d.room,
+                ear = o.optDouble("ear", 1.0).toFloat(),
+                pastMine = o.optJSONObject("pastMine")?.let(::read),
                 reach = Reach.values().firstOrNull { it.name == o.optString("reach") } ?: d.reach,
                 verified = if (o.has("verified")) o.getBoolean("verified") else null
             )

@@ -9,5 +9,6 @@ sealed interface Page {
     data object EarTest : Page
     data object Reach : Page
     data object Path : Page
+    data object Everywhere : Page
     data class Group(val title: String, val ids: List<String>, val playlist: String? = null) : Page
 }

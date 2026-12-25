@@ -43,14 +43,15 @@ import com.sumitbagvar.purebit.data.Lang
 import com.sumitbagvar.purebit.data.Library
 import com.sumitbagvar.purebit.data.tr
 import com.sumitbagvar.purebit.dsp.Gear
+import com.sumitbagvar.purebit.dsp.Room
 import com.sumitbagvar.purebit.dsp.Style
 import com.sumitbagvar.purebit.dsp.Taste
 import com.sumitbagvar.purebit.engine.EarTuner
 import com.sumitbagvar.purebit.engine.Engine
 import com.sumitbagvar.purebit.engine.EngineService
+import com.sumitbagvar.purebit.engine.EverywhereService
 import com.sumitbagvar.purebit.engine.Kind
 import com.sumitbagvar.purebit.engine.Listening
-import com.sumitbagvar.purebit.engine.SystemEffect
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -59,6 +60,7 @@ fun SoundScreen(go: (Page) -> Unit) {
     val context = LocalContext.current
     val s by Engine.state.collectAsState()
     val reach by EngineService.reach.collectAsState()
+    val everywhere by EverywhereService.state.collectAsState()
     val p = s.profile
     val gains = remember(p, s.volume) { Engine.curve(p) }
 
@@ -116,16 +118,41 @@ fun SoundScreen(go: (Page) -> Unit) {
             ) { v -> Engine.edit { it.tuned { t -> t.copy(strength = v) } } }
             Spacer(Modifier.height(6.dp))
             BigButton(tr("कान से चुनकर ट्यून करें", "Tune by ear"), Modifier.fillMaxWidth(), Icons.EarHearing) { go(Page.EarTest) }
+            if (p.style == Style.MINE && p.pastMine != null) {
+                Spacer(Modifier.height(8.dp))
+                BigButton(tr("पिछली \"मेरी\" लगाएँ", "Use the previous \"Mine\""), Modifier.fillMaxWidth(), quiet = true) {
+                    Engine.edit { it.copy(pastMine = it.tune).tuned { _ -> it.pastMine ?: it.tune } }
+                }
+            }
         }
 
         Panel {
-            SwitchRow(tr("3D आवाज़", "3D sound"), tr("साज़ सामने और चारों तरफ़, गायक बीच में। PureBit के गानों और रेडियो पर।", "Instruments in front and around you, singer in the middle. For songs and radio in PureBit."), p.space) { v -> Engine.edit { it.copy(space = v) } }
-            if (p.space) LevelSlider(tr("फैलाव", "Spread"), p.spaceAmount, 0.1f, 1f, 0.05f, "${(p.spaceAmount * 100).roundToInt()}%") { v ->
-                Engine.edit { it.copy(spaceAmount = v) }
+            SwitchRow(tr("3D आवाज़", "3D sound"), tr("साज़ आपके चारों तरफ़, गायक सामने", "Instruments all around you, singer in front"), p.space) { v ->
+                Engine.edit { it.copy(space = v) }
             }
-            if (SystemEffect.phoneHas3d) SwitchRow(tr("दूसरे ऐप में फ़ोन का 3D", "Phone's own 3D in other apps"), tr("यह फ़ोन कंपनी का असर है, PureBit वाला नहीं", "This effect is the phone maker's, not PureBit's"), p.phoneSpace) { v ->
-                Engine.edit { it.copy(phoneSpace = v) }
+            if (p.space) {
+                Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((r, name) in listOf(
+                        Room.STUDIO to tr("स्टूडियो", "Studio"), Room.THEATRE to tr("थिएटर", "Theatre"), Room.CONCERT to tr("कॉन्सर्ट", "Concert")
+                    )) Chip(name, p.room == r, Modifier.weight(1f)) { Engine.edit { it.copy(room = r) } }
+                }
+                LevelSlider(tr("घेराव", "Immersion"), p.spaceAmount, 0.1f, 1f, 0.05f, "${(p.spaceAmount * 100).roundToInt()}%") { v ->
+                    Engine.edit { it.copy(spaceAmount = v) }
+                }
+                LevelSlider(
+                    tr("कान का नाप", "Ear size"), p.ear, 0.84f, 1.16f, 0.04f,
+                    if (p.ear < 0.98f) tr("छोटा", "Smaller") else if (p.ear > 1.02f) tr("बड़ा", "Larger") else tr("सामान्य", "Average")
+                ) { v -> Engine.edit { it.copy(ear = v) } }
+                Text(
+                    tr("कान का नाप धीरे-धीरे बदलें और वहाँ रुकें जहाँ आवाज़ सिर से सबसे बाहर लगे।", "Move ear size slowly and stop where the sound feels furthest outside your head."),
+                    style = Type.Small, color = Tone.Mist
+                )
             }
+            Spacer(Modifier.height(4.dp))
+            LinkRow(
+                Icons.Headphones, tr("सभी ऐप में 3D", "3D in all apps"),
+                if (everywhere.running) tr("चालू है", "On") else tr("Amazon Music, YouTube और बाकी ऐप", "Amazon Music, YouTube and others")
+            ) { go(Page.Everywhere) }
         }
 
         Panel {
@@ -247,7 +274,9 @@ fun EarTestScreen(back: () -> Unit) {
     val finished = round >= EarTuner.ROUNDS
 
     LaunchedEffect(round, playA, tuner) {
-        if (finished) Engine.edit { it.copy(style = Style.MINE).tuned { seed.copy(taste = tuner.taste) } }
+        if (finished) Engine.edit {
+            it.copy(style = Style.MINE, pastMine = first.tunes[Style.MINE] ?: it.pastMine).tuned { seed.copy(taste = tuner.taste) }
+        }
         Engine.listen(if (finished) Listening.Tuned else Listening.Compare(seed.copy(taste = tuner.a), seed.copy(taste = tuner.b), playA))
     }
     LaunchedEffect(Unit) {
@@ -278,7 +307,7 @@ fun EarTestScreen(back: () -> Unit) {
                     playA = true
                 }
                 BigButton(tr("पहले जैसा कर दें", "Put it back as before"), Modifier.fillMaxWidth(), quiet = true) {
-                    Engine.edit { it.copy(style = first.style, tunes = first.tunes) }
+                    Engine.edit { it.copy(style = first.style, tunes = first.tunes, pastMine = first.pastMine) }
                     back()
                 }
                 return@Column

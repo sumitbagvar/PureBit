@@ -1,8 +1,6 @@
 package com.sumitbagvar.purebit.engine
 
-import android.media.audiofx.AudioEffect
 import android.media.audiofx.DynamicsProcessing
-import android.media.audiofx.Virtualizer
 import android.util.Log
 import com.sumitbagvar.purebit.dsp.Curve
 import com.sumitbagvar.purebit.dsp.DspChain
@@ -24,7 +22,6 @@ class SystemEffect private constructor(val session: Int, private val fx: Dynamic
             fx.enabled = want
             enabled = want
         }
-        widen(want && spec.phoneSpace)
         !want || (fx.hasControl() && fx.enabled)
     } catch (e: RuntimeException) {
         Log.w(TAG, "session $session: ${e.message}")
@@ -48,27 +45,7 @@ class SystemEffect private constructor(val session: Int, private val fx: Dynamic
         if (!quieterFirst) gain()
     }
 
-    private var wide: Virtualizer? = null
-
-    /** The phone maker's own 3D effect, the only kind Android lets one app put on another. */
-    private fun widen(on: Boolean) {
-        if (!on) {
-            wide?.let { v -> runCatching { v.release() } }
-            wide = null
-        } else if (wide == null) wide = try {
-            Virtualizer(1000, session).apply {
-                forceVirtualizationMode(Virtualizer.VIRTUALIZATION_MODE_BINAURAL)
-                if (strengthSupported) setStrength(700)
-                enabled = true
-            }
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "3d on $session: ${e.message}")
-            null
-        }
-    }
-
     fun release() {
-        widen(false)
         runCatching { fx.enabled = false }
         runCatching { fx.release() }
     }
@@ -77,11 +54,6 @@ class SystemEffect private constructor(val session: Int, private val fx: Dynamic
         private const val TAG = "PureBit"
         private const val CHANNELS = 2
 
-        val phoneHas3d by lazy {
-            runCatching {
-                AudioEffect.queryEffects().any { it.type == AudioEffect.EFFECT_TYPE_VIRTUALIZER }
-            }.getOrDefault(false)
-        }
         private val SPLITS = floatArrayOf(160f, 900f, 5000f, 24000f)
 
         fun attach(session: Int, spec: RenderSpec): SystemEffect? = try {

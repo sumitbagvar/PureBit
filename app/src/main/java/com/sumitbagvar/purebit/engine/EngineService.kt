@@ -98,7 +98,7 @@ class EngineService : Service() {
         )
         getSystemService(AudioManager::class.java).registerAudioPlaybackCallback(playback, worker)
         scope.launch {
-            combine(Engine.spec, Engine.ownPlaying, Engine.state) { _, _, _ -> }.collectLatest {
+            combine(Engine.spec, Engine.ownPlaying, Engine.state, EverywhereService.active) { _, _, _, _ -> }.collectLatest {
                 reconcile()
                 delay(25) // sliders send many updates; the last one always gets through
             }
@@ -160,14 +160,7 @@ class EngineService : Service() {
             playing = emptySet()
             return
         }
-        playing = try {
-            val text = Runtime.getRuntime().exec(arrayOf("dumpsys", "audio"))
-                .inputStream.bufferedReader().use { it.readText() }
-            PlayingSessions.parse(text, Process.myUid())
-        } catch (e: Exception) {
-            Log.w("PureBit", "session scan: ${e.message}")
-            emptySet()
-        }
+        playing = PlayingSessions.now(this)
     }
 
     private fun wanted(): Set<Int> {
@@ -187,7 +180,7 @@ class EngineService : Service() {
     private fun reconcile() {
         val spec = Engine.spec.value
         val allow = !Engine.ownPlaying.value
-        val target = if (spec.active) wanted() else emptySet()
+        val target = if (spec.active && !EverywhereService.active.value) wanted() else emptySet()
         (effects.keys - target).forEach { effects.remove(it)?.release() }
         var failed = false
         for (id in target) {
@@ -244,6 +237,19 @@ class EngineService : Service() {
 
 object PlayingSessions {
     private val LINE = Regex("""u/pid:(\d+)/\d+ .*?state:started .*?attr:(.*?)sessionId:(\d+)""")
+
+    /** Sessions of other apps that are playing; empty without the DUMP permission. */
+    fun now(c: Context): Set<Int> {
+        if (!EverywhereService.hasShizukuGrant(c)) return emptySet()
+        return try {
+            val text = Runtime.getRuntime().exec(arrayOf("dumpsys", "audio"))
+                .inputStream.bufferedReader().use { it.readText() }
+            parse(text, Process.myUid())
+        } catch (e: Exception) {
+            Log.w("PureBit", "session scan: ${e.message}")
+            emptySet()
+        }
+    }
 
     fun parse(dump: String, ownUid: Int): Set<Int> = dump.lineSequence()
         .mapNotNull { LINE.find(it) }

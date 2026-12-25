@@ -44,6 +44,7 @@ import com.sumitbagvar.purebit.engine.EngineService
 import com.sumitbagvar.purebit.player.PlayerHub
 import com.sumitbagvar.purebit.ui.EarTestScreen
 import com.sumitbagvar.purebit.ui.EqScreen
+import com.sumitbagvar.purebit.ui.EverywhereScreen
 import com.sumitbagvar.purebit.ui.GroupScreen
 import com.sumitbagvar.purebit.ui.Icons
 import com.sumitbagvar.purebit.ui.LibraryScreen
@@ -158,6 +159,7 @@ private fun Root(openPlayer: Boolean, opened: () -> Unit) {
             Page.EarTest -> EarTestScreen(back)
             Page.Reach -> ReachScreen(back)
             Page.Path -> PathScreen(back)
+            Page.Everywhere -> EverywhereScreen(back)
             else -> {}
         }
     }

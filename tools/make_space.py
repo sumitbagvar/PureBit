@@ -2,8 +2,8 @@
 
 Usage: python3 make_space.py <SADIE DFC 48K_24bit folder> <output file>
 Ears: SADIE subject 2, diffuse-field compensated (Apache 2.0, via google/resonance-audio).
-Room: first and second reflections of a small, furnished listening room, each arriving through
-the measured ear response of the direction it comes from.
+Rooms: early reflections of a studio, a theatre and a concert hall, each arriving through the
+measured ear response of the direction it comes from. The long tail is made in the app.
 """
 import glob, os, re, sys
 import numpy as np
@@ -11,7 +11,7 @@ from scipy.io import wavfile
 from scipy.signal import butter, sosfilt, minimum_phase
 
 SRC, OUT = sys.argv[1], sys.argv[2]
-FS, DIRECT, ROOM = 48000, 256, 2048
+FS, DIRECT, ROOM = 48000, 256, 1792
 grid = {}
 for f in glob.glob(SRC + "/azi_*_ele_*_DFC.wav"):
     a, e = re.search(r"azi_([\d.,-]+)_ele_([\d.,-]+)_DFC", f).groups()
@@ -48,46 +48,57 @@ def even(pair, strength):
     ir = minimum_phase(np.fft.irfft(np.r_[g], n)[np.r_[-n // 2:n // 2]][1:], method="homomorphic", half=False)[:160]
     return [np.convolve(p, ir)[:len(p) + 100] for p in pair]
 
-def direct(v, tone=0.6):
+def direct(v, tone=0.25):
     a, b = even([x[ONSET:] for x in ears(v)], tone); out = np.zeros((2, DIRECT))
     fade = np.r_[np.ones(DIRECT - 48), np.cos(np.linspace(0, np.pi / 2, 48))**2]
     for i, x in enumerate((a, b)): m = min(DIRECT, len(x)); out[i, :m] = x[:m]
     return out * fade
 
-SIZE, ME = np.array([5.2, 4.2, 2.7]), np.array([2.1, 2.1, 1.2])
-dark = butter(1, 5200, fs=FS, output="sos"); thin = butter(1, 180, "high", fs=FS, output="sos")
-def room(v, dist=1.9, soak=0.62, me=ME):
-    ME = me; src = ME + v / np.linalg.norm(v) * dist; out = np.zeros((2, ROOM)); rng = range(-1, 2)
+dark = butter(1, 6000, fs=FS, output="sos"); thin = butter(1, 160, "high", fs=FS, output="sos")
+def room(v, size, me, dist, keep):
+    size, me = np.array(size), np.array(me)
+    src = me + v / np.linalg.norm(v) * dist; out = np.zeros((2, ROOM)); rng = range(-2, 3)
     for i in rng:
         for j in rng:
             for k in rng:
                 order = abs(i) + abs(j) + abs(k)
-                if not 1 <= order <= 2: continue
-                p = np.array([(n * L + (L - s if n % 2 else s)) for n, L, s in zip((i, j, k), SIZE, src)]) - ME
+                if not 1 <= order <= 3: continue
+                p = np.array([(n * L + (L - s if n % 2 else s)) for n, L, s in zip((i, j, k), size, src)]) - me
                 r = np.linalg.norm(p); t = int((r - dist) / 343 * FS)
-                a, b = ears(p); g = dist / r * soak**order
+                if t >= ROOM - 64: continue
+                a, b = ears(p); g = dist / r * keep**order
                 for e, x in enumerate((a, b)):
                     y = x.copy()
                     for _ in range(order): y = sosfilt(dark, y)
-                    y = y[ONSET:] * g; m = min(len(y), ROOM - t)
-                    if m > 0: out[e, t:t + m] += y[:m]
-    out = sosfilt(thin, out, axis=1); out[:, -400:] *= np.linspace(1, 0, 400)
+                    y = y[ONSET:] * g; m = min(len(y), ROOM - t); out[e, t:t + m] += y[:m]
+    out = sosfilt(thin, out, axis=1); out[:, -300:] *= np.linspace(1, 0, 300)
     return out
 
-sources = {"centre": aim(0), "front30": aim(30), "front45": aim(45), "front60": aim(60)}
-bank = []
-for name, v in sources.items():
-    # The singer's reflections come from a seat slightly off the middle: that small difference
-    # between the ears is what moves a centred voice out of the head.
-    d, r = direct(v), room(v, me=ME - [0, 0.45, 0] if name == "centre" else ME)
-    if name == "centre":  # both ears get the same thing, so the singer stays exactly in the middle
-        d[:] = d.mean(0); r[:] = r  # reflections keep their left/right differences
-    bank.append((d, r))
-d = np.zeros((2, ROOM)); side, high = direct(aim(110)), direct(aim(140, 35))
-d[:, :DIRECT] += 0.8 * side; lag = int(0.007 * FS); d[:, lag:lag + DIRECT] += 0.55 * high
-r = room(aim(110)); bank.append((np.zeros((2, DIRECT)), r * 0.8 + d))
-out = np.concatenate([np.concatenate([d.ravel(), r.ravel()]) for d, r in bank]).astype("<f4")
-unit = np.sqrt((bank[1][0]**2).sum() / 2); out /= unit * np.sqrt(2)
-out.tofile(OUT); print("onset", ONSET, "floats", out.size, "peak", abs(out).max())
-for name, (d, r) in zip(list(sources) + ["surround"], bank):
-    print("%-9s direct %.1f dB  room %.1f dB" % (name, *(10 * np.log10(max((x**2).sum(), 1e-9) / unit**2 / 2) for x in (d, r))))
+def mix(*parts):
+    """Several directions at once, each a little later than the last so they do not fuse."""
+    d = np.zeros((2, ROOM))
+    for v, gain, ms in parts:
+        x = direct(v); lag = int(ms * FS / 1000); d[:, lag:lag + DIRECT] += gain * x
+    return d
+
+ROOMS = {
+    # name: size, seat, distance to the stage, how lively, front angle, what surrounds the listener
+    "studio": ((5.2, 4.2, 2.7), (2.1, 1.75, 1.2), 1.9, 0.66, 35,
+               [(aim(105), .8, 0), (aim(140, 35), .5, 7)]),
+    "theatre": ((9, 7.5, 4.6), (4.6, 3.3, 1.3), 3.2, 0.80, 50,
+                [(aim(95), .62, 0), (aim(145), .62, 9), (aim(60, 45), .5, 5), (aim(130, 45), .5, 13)]),
+    "concert": ((15, 12, 8), (6.5, 5.2, 1.5), 5.0, 0.86, 60,
+                [(aim(85, 20), .55, 0), (aim(120), .6, 6), (aim(160, 20), .55, 15), (aim(90, 60), .55, 11)]),
+}
+unit = np.sqrt((direct(aim(35))**2).sum()); bank = []
+for name, (size, seat, dist, keep, angle, around) in ROOMS.items():
+    middle = [size[0] and seat[0], size[1] / 2, seat[2]]
+    centre = (direct(aim(0)), room(aim(0), size, seat, dist, keep))
+    centre[0][:] = centre[0].mean(0)
+    front = (direct(aim(angle)), room(aim(angle), size, middle, dist, keep))
+    surround = (np.zeros((2, DIRECT)), mix(*around) + 0.7 * room(aim(110), size, middle, dist * .7, keep))
+    for part, (d, r) in (("centre", centre), ("front", front), ("around", surround)):
+        d, r = d / unit, r / unit; bank += [d.ravel(), r.ravel()]
+        lr = 10 * np.log10((r[0]**2).sum() / (r[1]**2).sum())
+        print("%-8s %-7s direct %5.1f dB  room %5.1f dB  room near/far %+.1f dB" % (name, part, *(10 * np.log10(max((x**2).sum(), 1e-9)) for x in (d, r)), lr))
+np.concatenate(bank).astype("<f4").tofile(OUT); print("floats", sum(map(len, bank)))

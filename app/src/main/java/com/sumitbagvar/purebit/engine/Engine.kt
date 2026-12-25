@@ -12,6 +12,7 @@ import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.sumitbagvar.purebit.dsp.Curve
 import com.sumitbagvar.purebit.dsp.RenderSpec
+import com.sumitbagvar.purebit.dsp.Stage
 import com.sumitbagvar.purebit.dsp.Style
 import com.sumitbagvar.purebit.dsp.Tune
 import kotlinx.coroutines.CoroutineScope
@@ -151,7 +152,7 @@ object Engine {
 
     private fun preamp(p: Profile, gains: FloatArray) = Curve.preampDb(gains, p.louder)
 
-    private fun space(p: Profile) = if (p.space) p.spaceAmount.coerceAtLeast(0.05f) else 0f
+    private fun stage(p: Profile) = if (p.space) Stage(p.room, p.spaceAmount, p.ear) else null
 
     private fun render() {
         val s = _state.value
@@ -163,7 +164,7 @@ object Engine {
         _spec.value = when (val l = s.listening) {
             Listening.Tuned -> {
                 val g = curve(p)
-                RenderSpec(g, preamp(p, g), p.busMode, p.balance, true, space(p), p.phoneSpace)
+                RenderSpec(g, preamp(p, g), p.busMode, p.balance, true, stage(p))
             }
             // Same loudness as the tuned sound, otherwise the louder one always seems better.
             Listening.Original -> {
@@ -181,8 +182,8 @@ object Engine {
                 val la = pa + Curve.loudnessDb(ga)
                 val lb = pb + Curve.loudnessDb(gb)
                 val level = minOf(la, lb)
-                if (l.playA) RenderSpec(ga, pa + level - la, p.busMode, p.balance, true, space(p), p.phoneSpace)
-                else RenderSpec(gb, pb + level - lb, p.busMode, p.balance, true, space(p), p.phoneSpace)
+                if (l.playA) RenderSpec(ga, pa + level - la, p.busMode, p.balance, true, stage(p))
+                else RenderSpec(gb, pb + level - lb, p.busMode, p.balance, true, stage(p))
             }
         }
     }

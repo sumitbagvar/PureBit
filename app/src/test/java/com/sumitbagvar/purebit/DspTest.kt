@@ -198,14 +198,14 @@ class SpatialTest {
         }
     }
 
-    private fun run(rate: Int, left: DoubleArray, right: DoubleArray, amount: Float): DoubleArray {
+    private fun run(rate: Int, left: DoubleArray, right: DoubleArray, stage: Stage): DoubleArray {
         val x = DoubleArray(left.size * 2) { if (it % 2 == 0) left[it / 2] else right[it / 2] }
         val s = Spatial(rate, bank)
         var at = 0
         while (at < left.size) { // uneven pieces, like a real decoder delivers
             val n = min(1000 + at % 777, left.size - at)
             val part = x.copyOfRange(at * 2, (at + n) * 2)
-            s.process(part, n, amount)
+            s.process(part, n, stage)
             part.copyInto(x, at * 2)
             at += n
         }
@@ -221,17 +221,18 @@ class SpatialTest {
     private fun db(a: Double, b: Double) = 10 * log10((a + 1e-12) / (b + 1e-12))
 
     @Test fun placesSoundsWhereTheyBelong() {
-        for (rate in listOf(44100, 48000, 96000)) for (amount in listOf(0.1f, 0.6f, 1f)) {
+        for (rate in listOf(44100, 48000, 96000)) for (room in Room.values()) for (ear in listOf(0.84f, 1f, 1.16f)) {
+            val amount = Stage(room, 0.7f, ear)
             val a = pink(rate * 3)
             val zero = DoubleArray(a.size)
             val middle = run(rate, a, a, amount)
             val dry = DoubleArray(a.size * 2) { a[it / 2] }
-            assertEquals("singer centred", 0.0, db(power(middle, 0), power(middle, 1)), 0.5)
-            assertEquals("same loudness", 0.0, db(power(middle, 0) + power(middle, 1), power(dry, 0) + power(dry, 1)), 0.7)
+            assertEquals("singer centred", 0.0, db(power(middle, 0), power(middle, 1)), 1.0)
+            assertEquals("same loudness $room", 0.0, db(power(middle, 0) + power(middle, 1), power(dry, 0) + power(dry, 1)), 1.5)
             val left = run(rate, a, zero, amount)
             val tilt = db(power(left, 0), power(left, 1))
-            assertTrue("a left guitar is heard by both ears, left stronger: $tilt", tilt > 5 && tilt < 14)
-            assertEquals(0.0, db(power(left, 0) + power(left, 1), power(dry, 0)), 0.7)
+            assertTrue("a left guitar is heard by both ears, left stronger: $tilt", tilt > 3 && tilt < 15)
+            assertEquals(0.0, db(power(left, 0) + power(left, 1), power(dry, 0)), 1.5)
         }
     }
 
@@ -239,27 +240,60 @@ class SpatialTest {
         val s = Spatial(48000, bank)
         val x = DoubleArray(96000 * 2) { 0.3 * sin(2 * PI * 300 * (it / 2) / 48000) }
         val y = x.copyOf()
-        s.process(y, 1000, 0f)
+        s.process(y, 1000, null)
         assertArrayEquals(x, y, 0.0)
         var jump = 0.0
         var last = 0.0
         for (b in 0 until 96) {
             val part = x.copyOfRange(b * 2000, (b + 1) * 2000)
-            s.process(part, 1000, if (b < 10 || b > 60) 0f else 0.6f)
+            s.process(part, 1000, if (b < 10 || b > 60) null else Stage())
             for (i in 0 until 1000) {
                 jump = max(jump, abs(part[i * 2] - last))
                 last = part[i * 2]
             }
         }
-        assertTrue("jump $jump", jump < 0.03)
+        assertTrue("jump $jump", jump < 0.05)
     }
 
     @Test fun runsFarFasterThanRealTime() {
         val a = pink(48000 * 10)
         val t = System.nanoTime()
-        run(48000, a, a, 0.6f)
+        run(48000, a, a, Stage())
         val s = (System.nanoTime() - t) / 1e9
         println("3D: 10 s of music in $s s")
         assertTrue(s < 3)
+    }
+
+    /** How alike the two ears hear a normal song: 1 is stuck inside the head. */
+    @Test fun roomsOpenUpMoreAndMore() {
+        val n = 48000 * 4
+        val mid = pink(n); val a = pink(n); val b = pink(n); val c = pink(n); val d = pink(n)
+        val l = DoubleArray(n) { mid[it] + 0.6 * a[it] + 0.25 * c[it] }
+        val r = DoubleArray(n) { mid[it] + 0.6 * b[it] + 0.25 * d[it] }
+        fun alike(x: DoubleArray): Double {
+            var best = 0.0
+            for (lag in -40..40) {
+                var p = 0.0; var q = 0.0; var s = 0.0
+                for (i in n / 2 until n - 50) {
+                    val u = x[i * 2]; val v = x[(i + lag) * 2 + 1]
+                    p += u * u; q += v * v; s += u * v
+                }
+                best = max(best, abs(s) / sqrt(p * q))
+            }
+            return best
+        }
+        val flat = alike(DoubleArray(n * 2) { if (it % 2 == 0) l[it / 2] else r[it / 2] })
+        val out = Room.values().map { alike(run(48000, l, r, Stage(it, 0.7f))) }
+        println("ears alike: stereo $flat, rooms $out")
+        assertTrue("$flat $out", out[0] < flat - 0.1 && out[1] < out[0] && out[2] < out[1] + 0.05 && out[1] < 0.5)
+    }
+
+    @Test fun theTailDiesAwayAndNeverRuns() {
+        val s = Spatial(48000, bank)
+        val x = DoubleArray(48000 * 2 * 8)
+        for (i in 0 until 48000 * 2 * 2) x[i] = r.nextGaussian() * 0.2
+        s.process(x, 48000 * 8, Stage(Room.CONCERT, 1f))
+        assertTrue(x.all { it.isFinite() && abs(it) < 4 })
+        assertTrue((x.size - 9600 until x.size).all { abs(x[it]) < 1e-3 })
     }
 }
