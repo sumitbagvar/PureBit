@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -144,7 +145,11 @@ private fun coverTones(model: Any?): Pair<Color, Color> {
         val p = Palette.from(bitmap).generate()
         val deep = p.darkVibrantSwatch ?: p.darkMutedSwatch ?: p.dominantSwatch
         val glow = p.lightVibrantSwatch ?: p.vibrantSwatch ?: p.lightMutedSwatch
-        value = (deep?.let { lerp(Color(it.rgb), Tone.Ground, 0.25f) } ?: Tone.Lifted) to
+        value = (deep?.let { d ->
+            // Bright covers are pulled further down so the text on top always stays readable.
+            val c = Color(d.rgb)
+            lerp(c, Tone.Ground, (0.25f + c.luminance() * 1.6f).coerceAtMost(0.8f))
+        } ?: Tone.Lifted) to
             (glow?.let { lerp(Color(it.rgb), Tone.Cream, 0.3f) } ?: Tone.Brass)
     }
     val a by animateColorAsState(picked?.first ?: Tone.Lifted, tween(700), label = "deep")
@@ -188,7 +193,7 @@ fun PlayerScreen(back: () -> Unit, go: (Page) -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundIcon(Icons.ChevronDown, "प्लेयर बंद करें", glyph = 32.dp, onClick = back)
-            Text(t.album, Modifier.weight(1f), color = Tone.Mist, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(t.album, Modifier.weight(1f), color = Tone.Cream.copy(alpha = 0.8f), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
             RoundIcon(Icons.Sleep, "सोने का टाइमर", tint = if (sleepAt > 0) glow else Tone.Cream) { sleep = true }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {

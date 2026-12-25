@@ -102,10 +102,18 @@ tap("एल्बम"); time.sleep(1); shot("18-albums")
 tap("प्लेलिस्ट"); shot("19-playlists")
 tap("रेडियो"); shot("20-radio"); tap("Main Mix"); time.sleep(14); shot("21-radio-on")
 s = sh("dumpsys", "media_session"); ok("radio plays", "state=PLAYING" in s or "state=3" in s)
+sh("input", "tap", "500", "2060"); time.sleep(2); shot("21b-radio-player"); tap("गाने के बोल"); time.sleep(6); shot("21c-lyrics"); back()
 tap("आवाज़"); [sh("input", "swipe", "30", "500", "30", "1900", "200") for _ in range(4)]
 tap("कान से चुनकर ट्यून करें", scroll=6); shot("22-ear-test")
 for i in range(8): tap("A अच्छी" if i % 2 else "B अच्छी")
 time.sleep(1); shot("23-ear-done"); ok("ear tuning finishes", find("हो गया, यह आपकी आवाज़ है") is not None)
+sh("input", "keyevent", "127"); time.sleep(2)
+mid = re.search(r"_id=(\d+)", sh("content", "query", "--uri", "content://media/external/audio/media", "--projection", "_id"))
+if mid:
+    print("OTHER", sh("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "content://media/external/audio/media/" + mid.group(1), "-t", "audio/flac").replace("\n", " ")[:300])
+    time.sleep(8); shot("24-other-app"); d, e = effects(); open(f"{OUT}/flinger-other.txt", "w").write(d)
+    m = re.search(r"Session State Registered Enabled Suspended:\s*\n\s*00000\s+(\d+)\s+(\w)\s+(\w)\s+(\w)", d)
+    ok("effect enabled for other apps", bool(m) and m.group(3) == "y", m.group(0).split("\n")[-1].strip() if m else "")
 log = sh("logcat", "-d", "-v", "brief"); open(f"{OUT}/logcat.txt", "w").write(log)
 crash = [l for l in log.splitlines() if "FATAL EXCEPTION" in l or (PKG in l and "ANR in" in l)]
 ok("no crash", not crash, " ".join(crash[:3]))
