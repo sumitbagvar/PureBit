@@ -1,148 +1,158 @@
 package com.sumitbagvar.purebit
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.sumitbagvar.purebit.data.Library
+import com.sumitbagvar.purebit.engine.EngineService
+import com.sumitbagvar.purebit.player.PlayerHub
+import com.sumitbagvar.purebit.ui.EarTestScreen
+import com.sumitbagvar.purebit.ui.EqScreen
+import com.sumitbagvar.purebit.ui.GroupScreen
+import com.sumitbagvar.purebit.ui.Icons
+import com.sumitbagvar.purebit.ui.LibraryScreen
+import com.sumitbagvar.purebit.ui.MiniPlayer
+import com.sumitbagvar.purebit.ui.Page
+import com.sumitbagvar.purebit.ui.PathScreen
+import com.sumitbagvar.purebit.ui.PlayerScreen
+import com.sumitbagvar.purebit.ui.PureBitTheme
+import com.sumitbagvar.purebit.ui.RadioScreen
+import com.sumitbagvar.purebit.ui.ReachScreen
+import com.sumitbagvar.purebit.ui.SoundScreen
+import com.sumitbagvar.purebit.ui.Tone
+import com.sumitbagvar.purebit.ui.Type
 
 class MainActivity : ComponentActivity() {
+
+    private var openPlayer by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    HomeScreen()
-                }
-            }
-        }
+        val clear = android.graphics.Color.TRANSPARENT
+        enableEdgeToEdge(SystemBarStyle.dark(clear), SystemBarStyle.dark(clear))
+        openPlayer = intent.getBooleanExtra(OPEN_PLAYER, false)
+        setContent { PureBitTheme { Root(openPlayer) { openPlayer = false } } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(OPEN_PLAYER, false)) openPlayer = true
+    }
+
+    override fun onStart() {
+        super.onStart()
+        EngineService.sync(this)
+        PlayerHub.connect()
+        if (Library.tracks.value == null) Library.refresh()
+    }
+
+    companion object {
+        const val OPEN_PLAYER = "open_player"
     }
 }
 
 @Composable
-fun HomeScreen() {
-    val context = LocalContext.current
-    var granted by remember { mutableStateOf(false) }
-    var tracks by remember { mutableStateOf<List<Track>>(emptyList()) }
-    var current by remember { mutableStateOf<Track?>(null) }
-    var showCaps by remember { mutableStateOf(false) }
-
-    val permission = if (Build.VERSION.SDK_INT >= 33) {
-        Manifest.permission.READ_MEDIA_AUDIO
-    } else {
-        Manifest.permission.READ_EXTERNAL_STORAGE
+private fun Root(openPlayer: Boolean, opened: () -> Unit) {
+    val stack = remember { mutableStateListOf<Page>() }
+    var tab by remember { mutableStateOf<Page>(Page.Sound) }
+    var allowed by remember { mutableStateOf(Library.allowed()) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        allowed = Library.allowed()
+        Library.refresh()
     }
-
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { ok -> granted = ok }
-
-    LaunchedEffect(Unit) {
-        PlayerHolder.connect(context)
-        launcher.launch(permission)
-    }
-
-    LaunchedEffect(granted) {
-        if (!granted) return@LaunchedEffect
-        val loaded = withContext(Dispatchers.IO) { MusicLibrary.loadTracks(context) }
-        tracks = loaded
-        loaded.forEachIndexed { index, track ->
-            val full = withContext(Dispatchers.IO) { MusicLibrary.enrich(context, track) }
-            tracks = tracks.toMutableList().also { it[index] = full }
+    fun request() = ask.launch(
+        if (Build.VERSION.SDK_INT >= 33) arrayOf(Library.permission, Manifest.permission.POST_NOTIFICATIONS)
+        else arrayOf(Library.permission)
+    )
+    LaunchedEffect(Unit) { if (!allowed) request() }
+    LaunchedEffect(openPlayer) {
+        if (openPlayer) {
+            if (stack.lastOrNull() != Page.Player) stack.add(Page.Player)
+            opened()
         }
     }
-
-    if (!granted) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("PureBit", style = MaterialTheme.typography.displayMedium)
-            Text("Audio permission chahiye")
-            Button(onClick = { launcher.launch(permission) }) {
-                Text("Permission dein")
-            }
-        }
-        return
+    val back: () -> Unit = { stack.removeLastOrNull() }
+    val go: (Page) -> Unit = { p ->
+        if (p == Page.Sound) {
+            stack.clear()
+            tab = Page.Sound
+        } else if (stack.lastOrNull() != p) stack.add(p)
+    }
+    BackHandler(stack.isNotEmpty() || tab != Page.Sound) {
+        if (stack.isNotEmpty()) back() else tab = Page.Sound
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text("PureBit", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            tracks.size.toString() + " tracks  +  " + Radio.stations.size + " radio   ·   AUDIO INFO",
-            modifier = Modifier.clickable { showCaps = !showCaps }
-        )
-        if (showCaps) {
-            Text(
-                AudioCaps.report(context) + "\n" + BitPerfect.supportReport(context),
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-
-        LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            items(Radio.stations + tracks) { track ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            RateMatcher.apply(context, track)
-                            PlayerHolder.play(context, track)
-                            current = track
-                        }
-                        .padding(vertical = 10.dp)
-                ) {
-                    Text(track.title, style = MaterialTheme.typography.bodyLarge)
-                    Text(track.artist, style = MaterialTheme.typography.bodySmall)
-                    Text(track.qualityLabel, style = MaterialTheme.typography.bodySmall)
+    Box(Modifier.fillMaxSize().background(Tone.Ground)) {
+        val top = stack.lastOrNull()
+        if (top == null || top is Page.Group) Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                if (top is Page.Group) GroupScreen(top, back) else when (tab) {
+                    Page.Library -> LibraryScreen(allowed, { request() }, go)
+                    Page.Radio -> RadioScreen()
+                    else -> SoundScreen(go)
                 }
             }
-        }
-
-        current?.let { track ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable { PlayerHolder.toggle(context) }
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(track.title, style = MaterialTheme.typography.bodyMedium)
-                    Text(track.qualityLabel, style = MaterialTheme.typography.bodySmall)
+            MiniPlayer { go(Page.Player) }
+            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 4.dp)) {
+                for ((p, icon, label) in listOf(
+                    Triple(Page.Sound, Icons.TuneVariant, "आवाज़"),
+                    Triple(Page.Library, Icons.MusicNote, "गाने"),
+                    Triple(Page.Radio, Icons.Radio, "रेडियो")
+                )) {
+                    val on = tab == p
+                    Column(
+                        Modifier.weight(1f).clickable(role = Role.Tab) {
+                            stack.clear()
+                            tab = p
+                        }.semantics { selected = on }.padding(vertical = 8.dp),
+                        Arrangement.Center, Alignment.CenterHorizontally
+                    ) {
+                        Icon(icon, null, Modifier.size(26.dp), tint = if (on) Tone.Brass else Tone.Mist)
+                        Text(label, style = Type.Small, color = if (on) Tone.Brass else Tone.Mist)
+                    }
                 }
-                Text(RateMatcher.lastStatus + "\n\nPlay / Pause")
             }
+        } else when (top) {
+            Page.Player -> PlayerScreen(back, go)
+            Page.Eq -> EqScreen(back)
+            Page.EarTest -> EarTestScreen(back)
+            Page.Reach -> ReachScreen(back)
+            Page.Path -> PathScreen(back)
+            else -> {}
         }
     }
 }
