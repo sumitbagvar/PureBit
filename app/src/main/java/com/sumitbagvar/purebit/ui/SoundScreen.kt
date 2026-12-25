@@ -266,7 +266,7 @@ fun EarTestScreen(back: () -> Unit) {
         ) {
             if (finished) {
                 Text(tr("हो गया, यह आपकी आवाज़ है", "Done, this is your sound"), style = Type.Hero)
-                Text(tr("${s.output.label} पर यह \"मेरी\" नाम से सेव हो गई है।", "Saved as \"Mine\" for ${s.output.label}."), color = Tone.Mist)
+                Text(tr("${s.output.label}: यह \"मेरी\" नाम से सेव हो गई है।", "Saved as \"Mine\" for ${s.output.label}."), color = Tone.Mist)
                 Panel {
                     CurveView(Engine.curve(s.profile), Modifier.fillMaxWidth().height(190.dp))
                 }
