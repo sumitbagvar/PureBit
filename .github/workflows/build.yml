@@ -7,6 +7,8 @@ on:
 
 jobs:
   build:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +23,12 @@ jobs:
         with:
           name: PureBit
           path: app/build/outputs/apk/release/app-release.apk
+      - name: Keep the fresh APK on its own branch
+        run: |
+          mkdir -p out && cp app/build/outputs/apk/release/app-release.apk out/PureBit.apk
+          cd out && git init -q -b fresh-apk && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Build ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" fresh-apk
 
   device:
     needs: build

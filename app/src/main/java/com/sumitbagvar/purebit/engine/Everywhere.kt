@@ -69,7 +69,10 @@ data class EverywhereState(
     val hush: Hush = Hush.LANES,
     /** Another app's sound is arriving. */
     val hearing: Boolean = false,
-    val problem: Problem? = null
+    val problem: Problem? = null,
+    /** Stand-in media volume, used only by [Hush.VOLUME]. */
+    val volume: Int = 0,
+    val volumeTop: Int = 15
 )
 
 enum class Problem { REFUSED, NO_OUTPUT }
@@ -157,7 +160,8 @@ class EverywhereService : Service() {
     @SuppressLint("MissingPermission")
     private fun begin(mp: MediaProjection) {
         alive = true
-        val hush = choose(this)
+        wish.value = -1
+        var hush = choose(this)
         val capture = AudioPlaybackCaptureConfiguration.Builder(mp)
             .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
             .addMatchingUsage(AudioAttributes.USAGE_GAME)
@@ -175,23 +179,15 @@ class EverywhereService : Service() {
                 )
                 .setBufferSizeInBytes(PIECE * 8 * 8)
                 .build()
-            output = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(if (hush == Hush.VOLUME) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .setAllowedCapturePolicy(AudioAttributes.ALLOW_CAPTURE_BY_NONE)
-                        .build()
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(RATE)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build()
-                )
-                .setPerformanceMode(
-                    if (hush == Hush.LANES) AudioTrack.PERFORMANCE_MODE_LOW_LATENCY else AudioTrack.PERFORMANCE_MODE_NONE
-                )
-                .setBufferSizeInBytes(PIECE * 8 * 6)
-                .build()
+            var out = speaker(hush)
+            // Without a quick-response lane of its own, the 3D version would be silenced along
+            // with the original, so this phone goes straight to the volume way.
+            if (hush == Hush.LANES && out.performanceMode != AudioTrack.PERFORMANCE_MODE_LOW_LATENCY) {
+                out.release()
+                hush = Hush.VOLUME
+                out = speaker(hush)
+            }
+            output = out
             check(input.state == AudioRecord.STATE_INITIALIZED && output.state == AudioTrack.STATE_INITIALIZED)
         } catch (e: RuntimeException) {
             Log.w(TAG, "everywhere setup: ${e.message}")
@@ -203,9 +199,40 @@ class EverywhereService : Service() {
         active.value = true
         listen()
         player = Thread({ run(input, output) }, "purebit-everywhere").apply { start() }
-        worker.post { quieten(hush) }
-        main.launch { Engine.ownPlaying.collect { worker.post { quieten(hush) } } }
+        val way = hush
+        worker.post { quieten(way) }
+        main.launch {
+            wish.collect { v ->
+                if (v >= 0) worker.post {
+                    if (volumeBefore >= 0) {
+                        volumeBefore = v
+                        memory.edit().putInt("volume", v).apply()
+                        aim(v)
+                    }
+                }
+            }
+        }
+        main.launch { Engine.ownPlaying.collect { worker.post { quieten(way) } } }
     }
+
+    @RequiresApi(29)
+    private fun speaker(hush: Hush) = AudioTrack.Builder()
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(if (hush == Hush.VOLUME) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .setAllowedCapturePolicy(AudioAttributes.ALLOW_CAPTURE_BY_NONE)
+                .build()
+        )
+        .setAudioFormat(
+            AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(RATE)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build()
+        )
+        .setPerformanceMode(
+            if (hush == Hush.LANES) AudioTrack.PERFORMANCE_MODE_LOW_LATENCY else AudioTrack.PERFORMANCE_MODE_NONE
+        )
+        .setBufferSizeInBytes(PIECE * 8 * 6)
+        .build()
 
     private fun run(input: AudioRecord, output: AudioTrack) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
@@ -354,10 +381,11 @@ class EverywhereService : Service() {
             all.firstOrNull { it.type == AudioDeviceInfo.TYPE_USB_HEADSET || it.type == AudioDeviceInfo.TYPE_USB_DEVICE }
                 ?: all.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET }
         }?.type ?: AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-        val top = am.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
-        runCatching { am.setStreamVolume(AudioManager.STREAM_VOICE_CALL, top, 0) }
+        // The call volume itself is left as the listener set it: raising it would make the next
+        // phone call painfully loud.
         val want = am.getStreamVolumeDb(AudioManager.STREAM_MUSIC, step.coerceAtLeast(1), device)
         val have = am.getStreamVolumeDb(AudioManager.STREAM_VOICE_CALL, am.getStreamVolume(AudioManager.STREAM_VOICE_CALL), device)
+        _state.value = _state.value.copy(volume = step, volumeTop = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
         gain = if (step <= 0 || want.isNaN() || want < -100) 0f else 10f.pow((want - have).coerceAtMost(0f) / 20)
     }
 
@@ -413,6 +441,13 @@ class EverywhereService : Service() {
 
         private val _state = MutableStateFlow(EverywhereState())
         val state: StateFlow<EverywhereState> = _state
+
+        private val wish = MutableStateFlow(-1)
+
+        /** Loudness while media volume is held at zero, in media volume steps. */
+        fun loudness(step: Int) {
+            wish.value = step
+        }
 
         /** While true, the plain system effect stays off: this service does all the tuning. */
         val active = MutableStateFlow(false)

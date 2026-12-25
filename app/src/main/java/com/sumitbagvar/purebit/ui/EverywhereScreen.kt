@@ -129,6 +129,16 @@ fun EverywhereScreen(back: () -> Unit) {
             }
             advice?.let { Notice(it, calm = true) }
 
+            if (s.running && s.hush == Hush.VOLUME) Panel {
+                LevelSlider(tr("वॉल्यूम", "Volume"), s.volume.toFloat(), 0f, s.volumeTop.toFloat(), 1f, "${s.volume} / ${s.volumeTop}") { v ->
+                    EverywhereService.loudness(v.toInt())
+                }
+                Text(
+                    tr("इस तरीके में वॉल्यूम का ऊपर वाला बटन चलेगा, कम यहाँ से करें। बंद करते ही फ़ोन का वॉल्यूम वापस आ जाएगा।", "In this way the volume-up key works; turn down from here. The phone's own volume returns when you turn this off."),
+                    style = Type.Small, color = Tone.Mist
+                )
+            }
+
             if (s.running) Panel {
                 Text(tr("कैसा सुनाई दे रहा है?", "How does it sound?"), style = Type.Title)
                 Spacer(Modifier.height(10.dp))

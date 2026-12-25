@@ -141,8 +141,9 @@ for _ in range(4): sh("input", "swipe", "30", "500", "30", "1900", "200")
 tap("सभी ऐप में 3D", scroll=8); shot("24b-everywhere")
 everywhere("lanes", lambda: None)
 def second():
-    tap("चालू करें", scroll=2); time.sleep(3); tap("दो आवाज़ें या गूँज आ रही है", scroll=3); time.sleep(2)
+    tap("चालू करें", scroll=2); time.sleep(3); print("HUSH", [l[:160] for l in sh("logcat", "-d", "-v", "brief").splitlines() if "everywhere start" in l][-1:]); shot("25-first-way"); tap("बंद करें", scroll=2); time.sleep(2)
 everywhere("volume", second)
+v = re.search(r"STREAM_MUSIC:.*?streamVolume:(\d+)", sh("dumpsys", "audio"), re.S); ok("media volume given back", bool(v) and v.group(1) != "0", v.group(1) if v else "")
 def third():
     sh("pm", "grant", PKG, "android.permission.DUMP"); time.sleep(3); tap("इसी तरीके से चलाएँ", scroll=4); time.sleep(1)
     for _ in range(3): sh("input", "swipe", "30", "500", "30", "1900", "200")
