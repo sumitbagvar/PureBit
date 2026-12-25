@@ -59,7 +59,7 @@ fun SoundScreen(go: (Page) -> Unit) {
     val gains = remember(p, s.volume) { Engine.curve(p) }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
+        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -89,7 +89,7 @@ fun SoundScreen(go: (Page) -> Unit) {
             HoldToCompare(s.active)
         }
 
-        if (s.active && p.verified == null) Notice("पहली बार? देख लें कि आवाज़ सच में बदल रही है।", "जाँचें") { go(Page.Reach) }
+        if (s.active && p.verified == null) Notice("पहली बार? देख लें कि आवाज़ सच में बदल रही है।", "जाँचें", calm = true) { go(Page.Reach) }
         if (s.active && (p.verified == false || reach.failed)) Notice("इस ईयरफ़ोन पर असर नहीं पहुँच रहा।", "ठीक करें") { go(Page.Reach) }
         if (remember { waveletInstalled(context) }) Notice("Wavelet भी फ़ोन में है। उसे बंद रखें, वरना असर दोहरा होगा।")
 
@@ -116,7 +116,7 @@ fun SoundScreen(go: (Page) -> Unit) {
 
         Panel {
             LinkRow(Icons.Equalizer, "बारीक EQ", if (p.eq.any { it != 0f }) "आपके बदलाव लगे हैं" else "10 बैंड, उँगली से खींचें") { go(Page.Eq) }
-            LinkRow(Icons.Headphones, "ईयरफ़ोन और असर", p.gear.label.takeIf { p.gearChosen } ?: "अभी चुना नहीं") { go(Page.Reach) }
+            LinkRow(Icons.Headphones, "ईयरफ़ोन और असर", if (s.output.kind == Kind.SPEAKER) "फ़ोन का स्पीकर" else p.gear.label.takeIf { p.gearChosen } ?: "अभी चुना नहीं") { go(Page.Reach) }
             LinkRow(Icons.SineWave, "आवाज़ का रास्ता", "फ़ाइल से कान तक क्या हो रहा है") { go(Page.Path) }
         }
     }
@@ -185,7 +185,7 @@ fun EqScreen(back: () -> Unit) {
                 ) { i, v -> Engine.edit { it.copy(eq = it.eq.toMutableList().apply { this[i] = v }) } }
             }
             Text(
-                "नीली बिंदी ऊपर-नीचे खींचें। सुनहरी लाइन पूरी आवाज़ का असर दिखाती है, इसमें आपकी ट्यूनिंग भी जुड़ी है।",
+                "बिंदी को ऊपर-नीचे खींचें। सुनहरी लाइन पूरी आवाज़ का असर दिखाती है, इसमें आपकी ट्यूनिंग भी जुड़ी है।",
                 color = Tone.Mist
             )
             HoldToCompare(s.active)

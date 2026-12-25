@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +88,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Root(openPlayer: Boolean, opened: () -> Unit) {
+    val kept = rememberSaveableStateHolder()
     val stack = remember { mutableStateListOf<Page>() }
     var tab by remember { mutableStateOf<Page>(Page.Sound) }
     var allowed by remember { mutableStateOf(Library.allowed()) }
@@ -120,10 +122,13 @@ private fun Root(openPlayer: Boolean, opened: () -> Unit) {
         val top = stack.lastOrNull()
         if (top == null || top is Page.Group) Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
-                if (top is Page.Group) GroupScreen(top, back) else when (tab) {
-                    Page.Library -> LibraryScreen(allowed, { request() }, go)
-                    Page.Radio -> RadioScreen()
-                    else -> SoundScreen(go)
+                // Keeps scroll position and search when coming back from another screen.
+                kept.SaveableStateProvider(if (top is Page.Group) top.title else tab.toString()) {
+                    if (top is Page.Group) GroupScreen(top, back) else when (tab) {
+                        Page.Library -> LibraryScreen(allowed, { request() }, go)
+                        Page.Radio -> RadioScreen()
+                        else -> SoundScreen(go)
+                    }
                 }
             }
             MiniPlayer { go(Page.Player) }

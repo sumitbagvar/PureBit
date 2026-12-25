@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,9 +86,9 @@ fun Art(model: Any?, size: Dp, corner: Dp = 10.dp, modifier: Modifier = Modifier
 fun LibraryScreen(allowed: Boolean, ask: () -> Unit, go: (Page) -> Unit) {
     val all by Library.tracks.collectAsState()
     val playlists by Playlists.all.collectAsState()
-    var shelf by remember { mutableStateOf(Shelf.SONGS) }
-    var order by remember { mutableStateOf(Order.NAME) }
-    var query by remember { mutableStateOf("") }
+    var shelf by rememberSaveable { mutableStateOf(Shelf.SONGS) }
+    var order by rememberSaveable { mutableStateOf(Order.NAME) }
+    var query by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf<Track?>(null) }
     var naming by remember { mutableStateOf(false) }
 

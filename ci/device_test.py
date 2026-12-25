@@ -32,7 +32,7 @@ def tap(t, exact=True, scroll=0):
         b = find(t, exact)
         if b and b[3] - b[1] > 20:
             sh("input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1.2); return True
-        if i < scroll: sh("input", "swipe", "540", "1500", "540", "700", "300"); time.sleep(0.6)
+        if i < scroll: sh("input", "swipe", "30", "1700", "30", "900", "500"); time.sleep(0.8)
     ok(f"found '{t}'", False); return False
 
 def ok(name, good, detail=""):
@@ -72,17 +72,17 @@ shot("02-sound-on")
 d, e = effects(); ok("engine attached to whole phone", bool(e), " | ".join(x.strip() for x in e[:3]))
 open(f"{OUT}/flinger-on.txt", "w").write(d)
 tap("गर्म"); shot("03-warm"); tap("मज़ेदार")
-sh("input", "swipe", "540", "1900", "540", "500", "400"); shot("04-sound-lower")
-sh("input", "swipe", "540", "1900", "540", "500", "400"); shot("05-sound-end")
-tap("बारीक EQ", scroll=1); shot("06-eq")
+sh("input", "swipe", "30", "1900", "30", "500", "400"); shot("04-sound-lower")
+sh("input", "swipe", "30", "1900", "30", "500", "400"); shot("05-sound-end")
+tap("बारीक EQ", scroll=6); shot("06-eq")
 g = find("आवाज़ की ट्यूनिंग का ग्राफ़")
 if g:
     x = g[0] + int((g[2] - g[0]) * 0.23); y = (g[1] + g[3]) // 2 - 25
     sh("input", "swipe", str(x), str(y), str(x), str(y - 170), "500"); shot("07-eq-dragged")
     ok("EQ handle moves", find("सब शून्य") is not None); tap("सब शून्य")
 back()
-tap("आवाज़ का रास्ता", scroll=2); shot("08-path-empty"); back()
-tap("ईयरफ़ोन और असर", scroll=2); shot("09-reach"); tap("असर जाँचें"); shot("10-muffled"); time.sleep(5); shot("11-asked"); back()
+if tap("आवाज़ का रास्ता", scroll=6): shot("08-path-empty"); back()
+if tap("ईयरफ़ोन और असर", scroll=6): shot("09-reach"); tap("असर जाँचें"); shot("10-muffled"); time.sleep(5); shot("11-asked"); back()
 tap("गाने"); time.sleep(3); shot("12-songs")
 tap("Lossless 24-96"); time.sleep(4); shot("13-playing-list")
 s = sh("dumpsys", "media_session"); ok("own player plays", "state=PLAYING" in s or "state=3" in s)
@@ -94,14 +94,16 @@ time.sleep(2); shot("14-player")
 if find("अगला गाना"):
     tap("अगला गाना"); time.sleep(3); shot("15-next"); tap("आगे के गाने"); shot("16-queue"); back()
     tap("सोने का टाइमर"); shot("17-sleep"); back()
-    tap("आवाज़ का रास्ता देखें", False) if find("आवाज़ का रास्ता देखें", False) else None
-back(); back()
+    b = find("kHz", False)
+    if b: sh("input", "tap", str((b[0]+b[2])//2), str((b[1]+b[3])//2)); shot("17b-path"); back()
+back()
+tap("गाने") if not find("एल्बम") else None
 tap("एल्बम"); time.sleep(1); shot("18-albums")
 tap("प्लेलिस्ट"); shot("19-playlists")
 tap("रेडियो"); shot("20-radio"); tap("Main Mix"); time.sleep(14); shot("21-radio-on")
 s = sh("dumpsys", "media_session"); ok("radio plays", "state=PLAYING" in s or "state=3" in s)
-tap("आवाज़"); sh("input", "swipe", "540", "500", "540", "1900", "200"); sh("input", "swipe", "540", "500", "540", "1900", "200")
-tap("कान से चुनकर ट्यून करें", scroll=2); shot("22-ear-test")
+tap("आवाज़"); [sh("input", "swipe", "30", "500", "30", "1900", "200") for _ in range(4)]
+tap("कान से चुनकर ट्यून करें", scroll=6); shot("22-ear-test")
 for i in range(8): tap("A अच्छी" if i % 2 else "B अच्छी")
 time.sleep(1); shot("23-ear-done"); ok("ear tuning finishes", find("हो गया, यह आपकी आवाज़ है") is not None)
 log = sh("logcat", "-d", "-v", "brief"); open(f"{OUT}/logcat.txt", "w").write(log)

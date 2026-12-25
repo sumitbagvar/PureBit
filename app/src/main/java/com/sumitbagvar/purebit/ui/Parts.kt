@@ -325,8 +325,8 @@ fun Empty(icon: ImageVector, title: String, hint: String, action: String? = null
 }
 
 @Composable
-fun Notice(text: String, action: String? = null, onAction: () -> Unit = {}) = Row(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, Tone.Coral.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+fun Notice(text: String, action: String? = null, calm: Boolean = false, onAction: () -> Unit = {}) = Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, if (calm) Tone.Line else Tone.Coral.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
         .padding(horizontal = 16.dp, vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically
 ) {

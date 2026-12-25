@@ -77,7 +77,7 @@ fun RadioScreen() {
     val player by PlayerHub.state.collectAsState()
     val air by PlayerHub.onAir.collectAsState()
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp, 14.dp, 16.dp, 24.dp),
+        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp, 14.dp, 16.dp, 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("रेडियो", style = Type.Hero)

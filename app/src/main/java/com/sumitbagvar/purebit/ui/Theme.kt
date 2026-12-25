@@ -1,5 +1,6 @@
 package com.sumitbagvar.purebit.ui
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -57,6 +58,6 @@ fun PureBitTheme(content: @Composable () -> Unit) {
             labelLarge = Type.Item, titleMedium = Type.Item, titleLarge = Type.Title, headlineSmall = Type.Title
         )
     ) {
-        CompositionLocalProvider(LocalTextStyle provides Type.Body.copy(color = Tone.Cream), content = content)
+        CompositionLocalProvider(LocalTextStyle provides Type.Body, LocalContentColor provides Tone.Cream, content = content)
     }
 }
